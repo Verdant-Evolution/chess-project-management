@@ -1,3 +1,7 @@
+import PortalSettings from "./PortalSettings.jsx";
+import { usePortalList, supportList, detectorList } from "./portalLists.js";
+import CyclePlanner from "./CyclePlanner.jsx";
+import { useCycles } from "./plannerData.js";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,12 +26,30 @@ import "./styles.css";
 import BeamtimeBranches, { BeamtimeMeta } from "./BeamtimeBranches";
 import Checkmark from "./Checkmark";
 import ProjectTeam from "./ProjectTeam";
+import SampleStatusSelect, { sampleStatuses } from "./SampleStatusSelect.jsx";
+import ProjectStatusField, {
+  projectStatus,
+  statusChanges,
+} from "./ProjectStatusField.jsx";
 import ProjectDetailsEditor from "./ProjectDetailsEditor";
 import SortableHeader from "./SortableHeader";
 
 function Icon({ name, size = 20, ...props }) {
   if (name === "check") return <Checkmark size={size} {...props} />;
   const paths = {
+    settings: (
+      <>
+        <path d="M3 7h6m4 0h8M3 17h11m4 0h3" />
+        <circle cx="11" cy="7" r="2" />
+        <circle cx="16" cy="17" r="2" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M7 3v4m10-4v4M3 10h18" />
+      </>
+    ),
     plus: <path d="M12 5v14M5 12h14" />,
     arrow: <path d="m9 5 7 7-7 7" />,
     back: <path d="m15 5-7 7 7 7" />,
@@ -95,11 +117,12 @@ function Icon({ name, size = 20, ...props }) {
   );
 }
 
-function Status({ active }) {
+function Status({ project }) {
+  const status = projectStatus(project);
   return (
-    <span className={`status ${active ? "active" : "inactive"}`}>
-      <span />
-      {active ? "Active" : "Inactive"}
+    <span className={`status ${status.toLowerCase()}`}>
+      {status === "Completed" ? <Icon name="check" size={13} /> : <span />}
+      {status}
     </span>
   );
 }
@@ -407,6 +430,9 @@ function Dashboard({ projects, onNew, onDelete }) {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
+            <a className="button secondary planner-link" href="#/planner">
+              <Icon name="calendar" size={17} /> Beamtime Cycle Planner
+            </a>
             <button className="button primary new-project" onClick={onNew}>
               <Icon name="plus" size={17} />
               New Project
@@ -450,7 +476,7 @@ function Dashboard({ projects, onNew, onDelete }) {
               {visible.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <Status active={p.active} />
+                    <Status project={p} />
                   </td>
                   <td>
                     <a className="project-id" href={`#/projects/${p.id}`}>
@@ -530,7 +556,7 @@ function Dashboard({ projects, onNew, onDelete }) {
               <a className="project-card" href={`#/projects/${p.id}`}>
                 <div className="project-card-header">
                   <span className="card-project-number">MSN-C #{p.id}</span>
-                  <Status active={p.active} />
+                  <Status project={p} />
                   <Icon name="arrow" size={16} />
                 </div>
                 <h3>{p.name}</h3>
@@ -641,6 +667,7 @@ function ProjectDetail({ project, onUpdate }) {
   const unfinishedBeamtimes = beamtimes.some((beamtime) => beamtime.stage < 4);
   const undoDialogRef = useRef(null);
   const statusDialogRef = useRef(null);
+  const [draftStatus, setDraftStatus] = useState(projectStatus(p));
   const [pendingUndo, setPendingUndo] = useState(null);
   function requestUndo(changes, label) {
     const cleared = getClearedProjectChecks(p, { ...p, ...changes });
@@ -737,13 +764,16 @@ function ProjectDetail({ project, onUpdate }) {
           <button
             type="button"
             className="project-status-control"
-            aria-label={`Change project status (currently ${p.active ? "active" : "inactive"})`}
+            aria-label={`Change project status (currently ${projectStatus(p)})`}
             aria-haspopup="dialog"
             aria-controls="project-status-dialog"
             title="Change project status"
-            onClick={() => statusDialogRef.current.showModal()}
+            onClick={() => {
+              setDraftStatus(projectStatus(p));
+              statusDialogRef.current.showModal();
+            }}
           >
-            <Status active={p.active} />
+            <Status project={p} />
             <svg
               width="14"
               height="14"
@@ -927,17 +957,11 @@ function ProjectDetail({ project, onUpdate }) {
             <label className="sr-only" htmlFor="sample-status">
               Sample status
             </label>
-            <select
+            <SampleStatusSelect
               id="sample-status"
               value={p.sample}
-              onChange={(event) => onUpdate({ sample: event.target.value })}
-            >
-              <option>Awaiting Shipment to CHESS</option>
-              <option>At CHESS</option>
-              <option>In Analysis</option>
-              <option>Returned to Client</option>
-              <option>Donated to Thrift Store</option>
-            </select>
+              onChange={(sample) => onUpdate({ sample })}
+            />
           </div>
         </section>
       </div>
@@ -952,16 +976,17 @@ function ProjectDetail({ project, onUpdate }) {
         }}
       >
         <div className="dialog-content">
-          <h2 id="project-status-title">
-            {p.active ? "Mark project inactive?" : "Reactivate project?"}
-          </h2>
+          <h2 id="project-status-title">Change project status</h2>
           <p id="project-status-description">
-            Change{" "}
-            <strong>
-              MSN-C #{p.id}: {p.name}
-            </strong>{" "}
-            to {p.active ? "inactive" : "active"}?
+            MSN-C #{p.id} · {p.name}
           </p>
+          <ProjectStatusField value={draftStatus} onChange={setDraftStatus} />
+          {draftStatus === "Completed" && (
+            <p>
+              Completed projects are removed from active planning lists. Their
+              bookings and milestones are kept.
+            </p>
+          )}
           <div className="dialog-actions">
             <button
               type="button"
@@ -974,11 +999,11 @@ function ProjectDetail({ project, onUpdate }) {
               type="button"
               className="button primary"
               onClick={() => {
-                onUpdate({ active: !p.active });
+                onUpdate(statusChanges(draftStatus));
                 statusDialogRef.current.close();
               }}
             >
-              {p.active ? "Mark inactive" : "Mark active"}
+              {draftStatus === "Completed" ? "Mark completed" : "Save status"}
             </button>
           </div>
         </div>
@@ -1049,6 +1074,10 @@ function App() {
       /* Keep theme usable when storage is unavailable. */
     }
   }, [theme]);
+  const support = usePortalList(supportList);
+  const detectors = usePortalList(detectorList);
+  const admin = currentUser.id === "kelly-nygren";
+  const [cycles, setCycles, cycleStorageError] = useCycles();
   const [projects, setProjects] = useState(loadProjects);
   const [route, setRoute] = useState(window.location.hash);
   const [storageError, setStorageError] = useState(false);
@@ -1116,7 +1145,7 @@ function App() {
         feasibility: false,
         defense: false,
         primaryAnalysisComplete: false,
-        sample: "Not received",
+        sample: sampleStatuses[0],
         primaryScientist: currentUser.id,
         externalContact: "",
         teamMembers: [],
@@ -1137,12 +1166,74 @@ function App() {
     );
     setAnnouncement("Project updated.");
   }
+  function updateCycleReferences(previous, next) {
+    setProjects((current) =>
+      current.map((project) => {
+        const changes = {};
+        if (project.slatedCycles?.includes(previous)) {
+          changes.slatedCycles = next
+            ? [
+                ...new Set(
+                  project.slatedCycles.map((name) =>
+                    name === previous ? next : name,
+                  ),
+                ),
+              ]
+            : project.slatedCycles.filter((name) => name !== previous);
+        }
+        // Completed beamtimes retain their historical cycle name when a plan is deleted.
+        if (next && project.mainBeamtime?.cycle === previous) {
+          changes.mainBeamtime = { ...project.mainBeamtime, cycle: next };
+        }
+        if (next && project.beamtimes?.some((b) => b.cycle === previous)) {
+          changes.beamtimes = project.beamtimes.map((b) =>
+            b.cycle === previous ? { ...b, cycle: next } : b,
+          );
+        }
+        return Object.keys(changes).length
+          ? { ...project, ...changes, updated: today() }
+          : project;
+      }),
+    );
+  }
+  function updatePlanning(id, changes) {
+    setProjects((current) =>
+      current.map((p) =>
+        p.id === id ? { ...p, ...changes, updated: today() } : p,
+      ),
+    );
+    if (changes.id !== undefined && changes.id !== id) {
+      setCycles((current) =>
+        current.map((cycle) => ({
+          ...cycle,
+          schedules: cycle.schedules.map((schedule) => ({
+            ...schedule,
+            entries: schedule.entries.map((entry) =>
+              entry.projectId === id
+                ? { ...entry, projectId: changes.id }
+                : entry,
+            ),
+          })),
+        })),
+      );
+    }
+    setAnnouncement("Project updated.");
+  }
   function openNewProject() {
     dialogRef.current.showModal();
     dialogRef.current.querySelector("input")?.focus();
   }
   function deleteProject(id) {
     setProjects((current) => current.filter((project) => project.id !== id));
+    setCycles((current) =>
+      current.map((cycle) => ({
+        ...cycle,
+        schedules: cycle.schedules.map((schedule) => ({
+          ...schedule,
+          entries: schedule.entries.filter((entry) => entry.projectId !== id),
+        })),
+      })),
+    );
     setAnnouncement(`Project MSN-C #${id} deleted.`);
   }
   return (
@@ -1162,6 +1253,18 @@ function App() {
           <HeaderTitle className="app-title">{SITE_TITLE}</HeaderTitle>
         </a>
         <div className="header-right">
+          {admin && (
+            <a
+              className="portal-settings-link"
+              href="#/settings"
+              aria-current={route === "#/settings" ? "page" : undefined}
+              aria-label="Portal settings"
+              title="Portal settings"
+            >
+              <Icon name="settings" size={18} />
+              <span>Settings</span>
+            </a>
+          )}
           <button
             type="button"
             className="theme-toggle"
@@ -1206,6 +1309,19 @@ function App() {
             onNew={openNewProject}
             onDelete={deleteProject}
           />
+        ) : admin && route === "#/settings" ? (
+          <PortalSettings support={support} detectors={detectors} />
+        ) : route === "#/planner" || route === "#/planner/schedule" ? (
+          <CyclePlanner
+            support={support}
+            detectors={detectors}
+            scheduleView={route.endsWith("/schedule")}
+            projects={projects}
+            cycles={cycles}
+            setCycles={setCycles}
+            updatePlanning={updatePlanning}
+            updateCycleReferences={updateCycleReferences}
+          />
         ) : project ? (
           <ProjectDetail
             key={project.id}
@@ -1222,7 +1338,10 @@ function App() {
             </a>
           </div>
         )}
-        {storageError && (
+        {(storageError ||
+          cycleStorageError ||
+          support.storageError ||
+          detectors.storageError) && (
           <p role="alert" className="storage-warning">
             Browser storage is unavailable. Changes will last until you close or
             refresh this page.

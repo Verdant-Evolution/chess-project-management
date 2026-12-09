@@ -656,6 +656,11 @@ tbody tr:focus-within {
   background: var(--status-active-bg);
   border-color: var(--status-active-border);
 }
+.status.completed {
+  color: var(--text-secondary);
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
 .status.inactive {
   color: var(--muted);
   background: var(--surface-raised);
@@ -2746,5 +2751,126 @@ dialog.team-sidebar:not([open]) {
   .branch-step-3 .milestone-button:before {
     top: auto;
     bottom: calc(100% + 7px);
+  }
+}
+
+.project-dialog .project-status-field select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--control-radius);
+  background: var(--input);
+  color: var(--text);
+}
+
+.portal-settings-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--control-height);
+  padding: 0 8px;
+  border-radius: var(--control-radius);
+  color: var(--text-secondary);
+  font-size: var(--control-font);
+  text-decoration: none;
+}
+.portal-settings-link:hover,
+.portal-settings-link[aria-current] {
+  background: var(--surface-hover);
+  color: var(--purple);
+}
+.portal-lists {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 18px;
+  max-width: 1060px;
+}
+.resource-list {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.resource-list h2 {
+  font-size: 20px;
+}
+.resource-list > p,
+.resource-list label {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.resource-list > p {
+  margin: 6px 0;
+}
+.resource-list .empty-list {
+  margin: 22px 0;
+  color: var(--muted);
+}
+.resource-items {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+.resource-items li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.resource-items li + li {
+  border-top: 1px solid var(--border);
+}
+.resource-items span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.resource-list form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.resource-list label {
+  flex-basis: 100%;
+  font-weight: 550;
+}
+.resource-list input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 8px 10px;
+  min-height: var(--control-height);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--control-radius);
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+.resource-form-actions {
+  display: flex;
+  gap: 6px;
+}
+.resource-list .field-error {
+  order: 1;
+  width: 100%;
+  color: var(--danger);
+}
+@media (max-width: 580px) {
+  .portal-settings-link {
+    width: var(--control-height);
+    padding: 0;
+  }
+  .portal-settings-link span {
+    display: none;
+  }
+  .resource-items button {
+    min-height: 44px;
   }
 }

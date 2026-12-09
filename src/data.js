@@ -199,6 +199,13 @@ export const initialProjects = [
   },
 ].map((project) => ({
   ...project,
+  priority:
+    { 845: "High", 843: "Medium", 844: "Low" }[project.id] ?? "Unassigned",
+  slatedCycles: [845, 843].includes(project.id)
+    ? ["2026-3", "2027-1"]
+    : project.id === 844
+      ? ["2027-1"]
+      : [],
   workflowVersion: 3,
   requirements: [true, false, false],
   feasibility: false,
