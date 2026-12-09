@@ -1,3 +1,4 @@
+import HeaderNavigation from "./HeaderNavigation.jsx";
 import PortalSettings from "./PortalSettings.jsx";
 import { usePortalList, supportList, detectorList } from "./portalLists.js";
 import CyclePlanner from "./CyclePlanner.jsx";
@@ -37,19 +38,6 @@ import SortableHeader from "./SortableHeader";
 function Icon({ name, size = 20, ...props }) {
   if (name === "check") return <Checkmark size={size} {...props} />;
   const paths = {
-    settings: (
-      <>
-        <path d="M3 7h6m4 0h8M3 17h11m4 0h3" />
-        <circle cx="11" cy="7" r="2" />
-        <circle cx="16" cy="17" r="2" />
-      </>
-    ),
-    calendar: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M7 3v4m10-4v4M3 10h18" />
-      </>
-    ),
     plus: <path d="M12 5v14M5 12h14" />,
     arrow: <path d="m9 5 7 7-7 7" />,
     back: <path d="m15 5-7 7 7 7" />,
@@ -419,23 +407,17 @@ function Dashboard({ projects, onNew, onDelete }) {
             </h2>
             <span className="count">{projects.length}</span>
           </div>
-          <div className="table-controls">
-            <label className="search-field">
-              <Icon name="search" size={17} />
-              <input
-                aria-label="Search projects"
-                title="Search by project title, number, scientist, or external contact"
-                placeholder="Search projects…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <a className="button secondary planner-link" href="#/planner">
-              <Icon name="calendar" size={17} /> Beamtime Cycle Planner
-            </a>
-            <button className="button primary new-project" onClick={onNew}>
-              <Icon name="plus" size={17} />
-              New Project
+          <div className="project-list-actions">
+            <button
+              className="button primary new-project"
+              aria-label="New Project"
+              title="New Project"
+              onClick={onNew}
+            >
+              <Icon name="plus" size={15} />
+              <span>
+                New<span className="new-project-noun"> Project</span>
+              </span>
             </button>
             <label className="toggle-label">
               <input
@@ -448,6 +430,16 @@ function Dashboard({ projects, onNew, onDelete }) {
               <span>Hide inactive</span>
             </label>
           </div>
+          <label className="search-field">
+            <Icon name="search" size={17} />
+            <input
+              aria-label="Search projects"
+              title="Search by project title, number, scientist, or external contact"
+              placeholder="Search projects…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
         </div>
         <div className="table-scroll project-table">
           <table>
@@ -1253,53 +1245,42 @@ function App() {
           <HeaderTitle className="app-title">{SITE_TITLE}</HeaderTitle>
         </a>
         <div className="header-right">
-          {admin && (
-            <a
-              className="portal-settings-link"
-              href="#/settings"
-              aria-current={route === "#/settings" ? "page" : undefined}
-              aria-label="Portal settings"
-              title="Portal settings"
-            >
-              <Icon name="settings" size={18} />
-              <span>Settings</span>
-            </a>
-          )}
+          <HeaderNavigation route={route} />
+          <div id="project-team-actions" />
           <button
             type="button"
-            className="theme-toggle"
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            onClick={() =>
-              setTheme((current) => (current === "dark" ? "light" : "dark"))
-            }
+            className="header-avatar"
+            popoverTarget="user-preferences"
+            aria-label={currentUser.name + ", user preferences"}
+            title="User preferences"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              {theme === "dark" ? (
-                <>
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-                </>
-              ) : (
-                <path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z" />
-              )}
-            </svg>
-            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-          </button>
-          <div id="project-team-actions" />
-          <span className="header-avatar" title={currentUser.name}>
             KN
-          </span>
+          </button>
+          <div
+            id="user-preferences"
+            className="user-preferences"
+            popover="auto"
+            role="group"
+            aria-label="User preferences"
+          >
+            <strong>{currentUser.name}</strong>
+            <fieldset className="theme-choice">
+              <legend>Appearance</legend>
+              {["light", "dark"].map((mode) => (
+                <label key={mode}>
+                  <input
+                    type="radio"
+                    className="sr-only"
+                    name="color-theme"
+                    value={mode}
+                    checked={theme === mode}
+                    onChange={() => setTheme(mode)}
+                  />
+                  <span>{mode === "light" ? "Light" : "Dark"}</span>
+                </label>
+              ))}
+            </fieldset>
+          </div>
         </div>
       </header>
       <main ref={mainRef} id="main-content" tabIndex={-1}>
@@ -1309,8 +1290,12 @@ function App() {
             onNew={openNewProject}
             onDelete={deleteProject}
           />
-        ) : admin && route === "#/settings" ? (
-          <PortalSettings support={support} detectors={detectors} />
+        ) : route === "#/settings" ? (
+          <PortalSettings
+            support={support}
+            detectors={detectors}
+            admin={admin}
+          />
         ) : route === "#/planner" || route === "#/planner/schedule" ? (
           <CyclePlanner
             support={support}

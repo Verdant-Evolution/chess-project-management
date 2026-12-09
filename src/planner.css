@@ -1,7 +1,6 @@
 .cycle-planner .page-subtitle {
   margin-bottom: 24px;
 }
-.planner-link,
 .cycle-planner a {
   text-decoration: none;
 }
@@ -40,7 +39,7 @@
 }
 .priority-grid {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(92px, 15%) minmax(140px, 22%);
+  grid-template-columns: minmax(200px, 1fr) minmax(122px, 15%) minmax(140px, 22%);
   gap: 12px;
   align-items: center;
 }
@@ -118,7 +117,6 @@
 }
 .cycle-tags,
 .cycle-controls,
-.cycle-form,
 .scenario-tabs {
   display: flex;
   align-items: center;
@@ -163,10 +161,9 @@
   border-radius: 7px;
   padding: 5px 12px;
 }
-.cycle-controls,
-.cycle-form {
-  margin: 18px 0;
-  gap: 12px;
+.cycle-controls {
+  margin: 12px 0;
+  gap: 8px;
   align-items: flex-end;
 }
 .cycle-controls select,
@@ -175,7 +172,14 @@
   margin-top: 5px;
 }
 .cycle-controls select {
-  width: 220px;
+  field-sizing: content;
+  width: auto;
+  min-width: 7rem;
+  max-width: 100%;
+}
+.cycle-controls label {
+  min-width: 0;
+  max-width: min(17rem, 100%);
 }
 .cycle-action-trigger {
   display: inline-flex;
@@ -187,7 +191,7 @@
   cursor: pointer;
   anchor-name: --cycle-actions;
   min-height: 38px;
-  padding: 6px 10px;
+  padding: 6px var(--chevron-inset) 6px 8px;
   background: transparent;
   border-radius: 7px;
 }
@@ -195,11 +199,11 @@
   transform: rotate(180deg);
 }
 .cycle-action-trigger:hover,
-.cycle-action-list button:hover,
-.cycle-action-list button:focus-visible {
+.planner-action-list button:hover,
+.planner-action-list button:focus-visible {
   background: var(--surface-hover);
 }
-.cycle-action-list {
+.planner-action-list {
   padding: 4px;
   min-width: 150px;
   border: 1px solid var(--border);
@@ -217,7 +221,7 @@
     justify-self: start;
   }
 }
-.cycle-action-list button {
+.planner-action-list button {
   display: block;
   width: 100%;
   text-align: left;
@@ -228,7 +232,7 @@
   background: transparent;
   border-radius: 4px;
 }
-.cycle-action-list button.danger {
+.planner-action-list button.danger {
   color: var(--danger);
 }
 .alternative-actions {
@@ -237,8 +241,7 @@
   align-items: center;
   gap: 4px;
 }
-.text-action,
-.remove-booking {
+.text-action {
   background: none;
   color: var(--purple);
   padding: 6px;
@@ -449,6 +452,25 @@
   box-shadow: inset 0 0 0 2px var(--action);
   background: var(--purple-soft);
 }
+.agenda-week:not(.reserved) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.agenda-week-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.agenda-week:not(.reserved) .agenda-date {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.agenda-placement {
+  text-align: right;
+}
 .agenda-date h3 {
   margin: 0 0 2px;
   font-size: 16px;
@@ -500,14 +522,22 @@
 .agenda-booking .booking-card strong {
   margin-bottom: 3px;
 }
-.agenda-booking .remove-booking {
+.booking-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   grid-column: 2;
   grid-row: 1;
   align-self: center;
-  color: var(--muted);
+}
+.agenda-booking .remove-booking {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  padding-inline: 12px;
 }
 .agenda-booking .remove-booking:hover {
-  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 .booking-facts {
   font-size: 14px;
@@ -678,8 +708,7 @@ button.place-project {
   background: var(--input);
 }
 @media (max-width: 1050px) {
-  .section-toolbar,
-  .table-controls {
+  .section-toolbar {
     flex-wrap: wrap;
   }
 }
@@ -717,8 +746,7 @@ button.place-project {
     margin: 3px 0 0;
   }
   .phone-label,
-  .mobile-agenda label,
-  .scenario-tabs label {
+  .mobile-schedules label {
     display: block;
     font-size: 14px;
     color: var(--text-secondary);
@@ -727,8 +755,7 @@ button.place-project {
   .phone-label {
     width: 100%;
   }
-  .priority-control select,
-  .scenario-tabs select {
+  .priority-control select {
     display: block;
     width: 100%;
     margin-top: 4px;
@@ -747,127 +774,157 @@ button.place-project {
   .cycle-tags button {
     font-size: 14px;
   }
-  .scenario-tabs {
+  .mobile-schedules {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) 44px;
+    justify-content: start;
     align-items: end;
-    padding-bottom: 12px;
-    gap: 10px;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
   }
-  .scenario-tabs label {
-    flex: 1 1 180px;
+  .mobile-schedules label {
     min-width: 0;
+    max-width: 19rem;
   }
-  .cycle-controls label {
-    flex: 1;
-    min-width: 0;
+  .mobile-schedules select {
+    display: block;
+    field-sizing: content;
+    min-width: 9rem;
+    max-width: 100%;
+    margin-top: 4px;
   }
-  .cycle-controls select {
-    width: 100%;
+  .schedule-actions-trigger {
+    anchor-name: --schedule-actions;
+    width: 44px;
+    padding: 0;
   }
-  .cycle-form {
-    align-items: stretch;
-    flex-direction: column;
+  .schedule-actions-trigger:has(+ :popover-open) {
+    color: var(--purple);
+    border-color: var(--accent-border);
+    background: var(--purple-soft);
+  }
+  .schedule-action-list {
+    max-width: calc(100vw - 24px);
+  }
+  .schedule-action-list .danger {
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+  @supports (position-area: bottom) {
+    .schedule-action-list {
+      position-anchor: --schedule-actions;
+      position-area: bottom span-left;
+      justify-self: end;
+      position-try-fallbacks: flip-block;
+      inset: auto;
+      margin: 4px 0;
+    }
+  }
+  .cycle-controls {
+    flex-wrap: nowrap;
+  }
+  .cycle-action-trigger {
+    flex-shrink: 0;
   }
   .cycle-form input {
     width: 100%;
   }
-  .mobile-agenda {
-    display: grid;
-    gap: 9px;
+  .mobile-workload .scheduled-projects {
+    margin-top: 6px;
   }
-  .beam-selector {
-    width: 100%;
+  .beam-table-heading {
+    padding: 10px 14px;
+    flex-wrap: wrap;
   }
-  .reserved-week,
-  .week-card {
-    border-radius: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
+  .agenda-week {
+    padding: 14px;
   }
-  .reserved-week {
-    color: var(--muted);
-    font-size: 14px;
+  .agenda-booking {
+    gap: 4px 8px;
   }
-  .reserved-week h3 {
-    font-size: 15px;
-    color: var(--text-secondary);
-  }
-  .reserved-week p {
-    margin: 5px 0 0;
-  }
-  .week-card {
-    background: var(--surface);
-  }
-  .week-card > summary {
-    min-height: 44px;
-    cursor: pointer;
-    padding-inline-start: 2px;
-  }
-  .week-heading {
-    display: inline-flex;
-    gap: 10px;
-    align-items: baseline;
-  }
-  .week-heading span,
-  .mobile-booking small {
-    color: var(--muted);
-    font-size: 14px;
-  }
-  .week-preview {
-    display: block;
-    margin: 4px 0 0 18px;
-    font-size: 15px;
-    color: var(--text-secondary);
-    overflow-wrap: anywhere;
-  }
-  .week-body {
-    display: grid;
-    gap: 12px;
-    margin-top: 12px;
-    border-top: 1px solid var(--border);
-    padding-top: 12px;
-  }
-  .mobile-booking {
-    min-width: 0;
-    border-inline-start: 3px solid var(--priority, var(--border));
-    padding-inline-start: 10px;
-  }
-  .mobile-booking h4 {
-    font-size: 16px;
-    overflow-wrap: anywhere;
-  }
-  .week-notes summary {
-    padding: 12px 0;
-    min-height: 44px;
-    color: var(--purple);
+  .agenda-booking .booking-card {
+    grid-column: 1 / -1;
     cursor: pointer;
   }
-  .mobile-agenda .booking-fields {
+  .agenda-booking .week-notes:not([open]) {
+    grid-column: 1;
+    align-self: center;
+  }
+  .booking-controls {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: end;
+  }
+  .cycle-planner .move-booking {
+    width: 6.8rem;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .beam-panel .week-notes summary,
+  .agenda-placement .place-project {
+    min-height: 44px;
+  }
+  .beam-panel .week-notes summary {
+    padding-block: 12px;
+  }
+  .beam-panel .booking-fields {
     --field-height: 44px;
   }
-  .mobile-agenda .booking-fields > label {
-    display: grid;
-  }
-  .mobile-agenda .booking-fields :is(.planner-note, .planner-choice-select) {
+  .booking-fields :is(.planner-note, .planner-choice-select) {
     font-size: 16px;
-  }
-  .booking-actions {
-    display: flex;
-    gap: 6px;
-  }
-  .booking-actions select {
-    flex: 1;
-    min-width: 0;
-  }
-  .week-add {
-    width: 100%;
   }
 }
 
-.cycle-form h2,
-.cycle-form > p,
-.machine-weeks {
-  flex-basis: 100%;
+.priority-layout .create-cycle {
+  margin-top: 12px;
+}
+.cycle-created:not(:empty) {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.cycle-setup-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.project-dialog.cycle-dialog {
+  width: 560px;
+}
+.cycle-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: clamp(16px, 4vw, 24px);
+}
+.cycle-form > :is(h2, p, fieldset, .dialog-actions),
+.cycle-form > label:has([name="cycleName"]),
+.cycle-form > label:has([name="weekCount"]) {
+  grid-column: 1 / -1;
   margin: 0;
+}
+.cycle-form > label input {
+  width: 100%;
+}
+.cycle-dialog .cycle-form h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.cycle-form #cycle-week-help {
+  margin-top: -10px;
+}
+.cycle-dialog .cycle-form [role="alert"] {
+  color: var(--danger);
+}
+@media (max-width: 500px) {
+  .cycle-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .cycle-form > p,
 .machine-weeks p {
@@ -944,13 +1001,6 @@ button.place-project {
 #planner-id-error {
   color: var(--danger);
 }
-.mobile-project-title {
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-}
-
 .schedule-tab {
   position: relative;
   max-width: 100%;
@@ -964,7 +1014,7 @@ button.place-project {
   inset: 0;
   width: 100%;
 }
-.scenario-tabs label .schedule-name-input {
+.mobile-schedules .schedule-name-input {
   display: block;
   width: 100%;
   margin-top: 4px;
@@ -982,9 +1032,8 @@ select.priority-select {
 
 .planner-choice-select {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  column-gap: 6px;
   position: relative;
   min-height: 32px;
   padding: 5px 8px;
@@ -994,14 +1043,6 @@ select.priority-select {
   color: var(--text);
   line-height: 1.4;
   overflow-wrap: break-word;
-}
-.planner-choice-select::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-2px) rotate(45deg);
 }
 .planner-choice-select:hover {
   border-color: var(--border-strong);

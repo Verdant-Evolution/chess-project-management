@@ -5,7 +5,7 @@ export const supportList = {
   idField: "supportId",
   title: "CHESS support roster",
   empty: "No support staff added.",
-  help: "Names are available for primary and secondary support across all cycles.",
+  help: "Staff available for primary and secondary support across all cycles",
   newLabel: "Staff name",
   inputId: "support-person-name",
 };
@@ -14,7 +14,7 @@ export const detectorList = {
   idField: "detectorId",
   title: "Detectors",
   empty: "No detectors added.",
-  help: "Detectors are available on both beamlines across all cycles.",
+  help: "Detectors available on ID1A3/ID3A across all cycles",
   newLabel: "Detector name",
   inputId: "detector-name",
 };

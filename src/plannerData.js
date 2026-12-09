@@ -9,10 +9,10 @@ export const beams = {
     "Mono/White",
     "Staging",
     "Detector",
-    "FAST/SMB Swap",
     "Primary CHESS Support",
     "Secondary CHESS Support",
     "BTR Name",
+    "FAST/SMB Swap",
   ],
   ID3A: [
     "Sample Status",

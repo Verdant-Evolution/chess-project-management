@@ -131,20 +131,23 @@ function ResourceList({ config, items, updateItems }) {
   );
 }
 
-export default function PortalSettings({ support, detectors }) {
+export default function PortalSettings({ support, detectors, admin }) {
   return (
     <>
       <a className="back-link" href="#/">
         ‹ &nbsp; Back to projects
       </a>
-      <h1>Portal settings</h1>
-      <p className="page-subtitle">
-        Manage the people and equipment available across run cycles.
-      </p>
-      <div className="portal-lists">
-        <ResourceList config={supportList} {...support} />
-        <ResourceList config={detectorList} {...detectors} />
-      </div>
+      <h1>Laboratory settings</h1>
+      {admin ? (
+        <div className="portal-lists">
+          <ResourceList config={supportList} {...support} />
+          <ResourceList config={detectorList} {...detectors} />
+        </div>
+      ) : (
+        <p className="page-subtitle">
+          Laboratory settings are managed by the administrator.
+        </p>
+      )}
     </>
   );
 }

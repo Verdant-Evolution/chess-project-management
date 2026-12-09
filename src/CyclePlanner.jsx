@@ -21,7 +21,7 @@ import PlannerProjectEditor from "./PlannerProjectEditor.jsx";
 import ScheduleTabs from "./ScheduleTabs.jsx";
 import CycleSetup from "./CycleSetup.jsx";
 import BookingDetails from "./BookingDetails.jsx";
-import MobileSchedule from "./MobileSchedule.jsx";
+import MoveBooking from "./MoveBooking.jsx";
 
 const compact = window.matchMedia("(max-width: 780px)");
 function watchWidth(listener) {
@@ -32,7 +32,15 @@ const priorityOf = (project) => project.priority || "Unassigned";
 const isFlagged = (project, name) => project.slatedCycles?.includes(name);
 const dragType = "application/x-chess-booking";
 
-function PriorityBoard({ projects, cycles, updatePlanning, openEditor }) {
+function PriorityBoard({
+  projects,
+  cycles,
+  updatePlanning,
+  openEditor,
+  createCycle,
+}) {
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState("");
   return (
     <div className="priority-layout">
       <section className="plan-panel">
@@ -131,6 +139,29 @@ function PriorityBoard({ projects, cycles, updatePlanning, openEditor }) {
           Schedule Planner →
         </a>
         <p>Choose a cycle to schedule projects by beamline and week.</p>
+        <button
+          className="button secondary create-cycle"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setNotice("");
+            setCreating(true);
+          }}
+        >
+          Create cycle
+        </button>
+        <span role="status" className="cycle-created">
+          {notice}
+        </span>
+        {creating && (
+          <CycleSetup
+            cycles={cycles}
+            onClose={() => setCreating(false)}
+            onSave={(name, calendar) => {
+              createCycle(name, calendar);
+              setNotice("Created cycle " + name + ".");
+            }}
+          />
+        )}
       </aside>
     </div>
   );
@@ -151,12 +182,12 @@ function BookingCard({
       className="project-chip booking-card"
       data-priority={priorityOf(project)}
       id={selection.entryId ? "booking-" + selection.entryId : undefined}
-      draggable
+      draggable={Boolean(onSelect || onJump)}
       aria-pressed={onJump ? undefined : selected}
       onClick={(event) => {
         if (onJump) onJump(event.currentTarget);
         else {
-          onSelect(selected ? null : selection);
+          onSelect?.(selected ? null : selection);
           openEditor(project.id, event.currentTarget);
         }
       }}
@@ -192,6 +223,9 @@ function BeamSelector({ beam, setBeam }) {
 }
 
 function BeamAgenda({
+  mobile,
+  toSchedule,
+  scheduled,
   choices,
   openEditor,
   weeks,
@@ -208,8 +242,26 @@ function BeamAgenda({
   remove,
 }) {
   const fields = beams[beam];
-  const activeProjects = projects.filter((project) => project.active);
   const [dragWeek, setDragWeek] = useState(null);
+  const [pendingRemoval, setPendingRemoval] = useState(null);
+  const removalDialog = useRef(null);
+  const removalWeek = useRef(null);
+
+  function requestRemoval(entry, project, week, trigger) {
+    removalWeek.current = trigger.closest(".agenda-week");
+    flushSync(() => setPendingRemoval({ entry, project, week }));
+    removalDialog.current.showModal();
+  }
+
+  function confirmRemoval() {
+    removalDialog.current.close();
+    flushSync(() => remove(pendingRemoval.entry.id));
+    const week = removalWeek.current;
+    (
+      week.querySelector(".agenda-placement :is(select, button):enabled") ||
+      week.querySelector("h3")
+    ).focus({ preventScroll: true });
+  }
   return (
     <section className="plan-panel beam-panel">
       <div className="beam-table-heading">
@@ -224,10 +276,11 @@ function BeamAgenda({
           const entries = schedule.entries.filter(
             (entry) => entry.beam === beam && entry.week === week.index,
           );
-          const candidates = activeProjects.filter(
+          const repeatBookings = scheduled.filter(
             (project) =>
               !entries.some((entry) => entry.projectId === project.id),
           );
+          const hasCandidates = toSchedule.length + repeatBookings.length > 0;
           return (
             <section
               className={"agenda-week" + (week.bookable ? "" : " reserved")}
@@ -265,9 +318,66 @@ function BeamAgenda({
                 }
               }}
             >
-              <header className="agenda-date">
-                <h3>{week.bookable ? "Week " + week.label : week.label}</h3>
-                <span>{week.date}</span>
+              <header className="agenda-week-heading">
+                <div className="agenda-date">
+                  <h3 tabIndex={-1}>
+                    {week.bookable ? "Week " + week.label : week.label}
+                  </h3>
+                  <span>{week.date}</span>
+                </div>
+                {week.bookable && (
+                  <div className="agenda-placement">
+                    {!mobile && selection ? (
+                      <button
+                        className="place-project"
+                        aria-label={"Place selected project in " + context}
+                        onClick={() => place(selection, beam, week.index)}
+                      >
+                        Place selected project here
+                      </button>
+                    ) : (
+                      <label className="place-project">
+                        <span aria-hidden="true">
+                          {hasCandidates
+                            ? "+ Add project"
+                            : "No more active projects"}
+                        </span>
+                        <select
+                          aria-label={"Add project to " + context}
+                          value=""
+                          disabled={!hasCandidates}
+                          onChange={(event) =>
+                            place(
+                              { projectId: Number(event.target.value) },
+                              beam,
+                              week.index,
+                            )
+                          }
+                        >
+                          <option value="" disabled>
+                            Choose a project
+                          </option>
+                          {[
+                            ["To schedule", toSchedule],
+                            ["Already scheduled", repeatBookings],
+                          ].map(
+                            ([label, options]) =>
+                              options.length > 0 && (
+                                <optgroup key={label} label={label}>
+                                  {options.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {isFlagged(p, cycle.name) ? "⚑ " : ""}#
+                                      {p.id} · {p.name}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              ),
+                          )}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
               </header>
               {!week.bookable ? (
                 <p className="reserved-note">
@@ -296,8 +406,10 @@ function BeamAgenda({
                             projectId: project.id,
                             entryId: entry.id,
                           }}
-                          selected={selection?.entryId === entry.id}
-                          onSelect={select}
+                          selected={
+                            mobile ? undefined : selection?.entryId === entry.id
+                          }
+                          onSelect={mobile ? undefined : select}
                           openEditor={openEditor}
                         />
                         {(detectorName || person) && (
@@ -327,58 +439,39 @@ function BeamAgenda({
                           }
                           update={(field, value) => edit(entry, field, value)}
                         />
-                        <button
-                          className="remove-booking"
-                          aria-label={
-                            "Remove project " + project.id + " from " + context
-                          }
-                          onClick={() => remove(entry.id)}
-                        >
-                          Remove
-                        </button>
+                        <div className="booking-controls">
+                          {mobile && (
+                            <MoveBooking
+                              entry={entry}
+                              weeks={weeks}
+                              schedule={schedule}
+                              place={place}
+                            />
+                          )}
+                          <button
+                            className="button secondary remove-booking"
+                            aria-haspopup="dialog"
+                            aria-label={
+                              "Remove project " +
+                              project.id +
+                              " from " +
+                              context
+                            }
+                            onClick={(event) =>
+                              requestRemoval(
+                                entry,
+                                project,
+                                week,
+                                event.currentTarget,
+                              )
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
-                  <div className="agenda-placement">
-                    {selection ? (
-                      <button
-                        className="place-project"
-                        aria-label={"Place selected project in " + context}
-                        onClick={() => place(selection, beam, week.index)}
-                      >
-                        Place selected project here
-                      </button>
-                    ) : (
-                      <label className="place-project">
-                        <span aria-hidden="true">
-                          {candidates.length
-                            ? "+ Add project"
-                            : "No more active projects"}
-                        </span>
-                        <select
-                          aria-label={"Add project to " + context}
-                          value=""
-                          disabled={!candidates.length}
-                          onChange={(event) =>
-                            place(
-                              { projectId: Number(event.target.value) },
-                              beam,
-                              week.index,
-                            )
-                          }
-                        >
-                          <option value="" disabled>
-                            Choose a project
-                          </option>
-                          {candidates.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              #{p.id} · {p.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                  </div>
                   {!entries.length && (
                     <BookingDetails
                       choices={choices}
@@ -397,11 +490,53 @@ function BeamAgenda({
           );
         })}
       </div>
+      <dialog
+        ref={removalDialog}
+        className="project-dialog"
+        aria-labelledby="remove-booking-title"
+        aria-describedby="remove-booking-description"
+        onClose={() => setPendingRemoval(null)}
+      >
+        <div className="dialog-content">
+          <h2 id="remove-booking-title">Remove booking?</h2>
+          <p id="remove-booking-description">
+            {pendingRemoval && (
+              <>
+                Remove{" "}
+                <strong>
+                  MSN-C #{pendingRemoval.project.id} ·{" "}
+                  {pendingRemoval.project.name}
+                </strong>{" "}
+                from {beam}, week {pendingRemoval.week.label} (
+                {pendingRemoval.week.date})? The project and its other bookings
+                will be kept.
+              </>
+            )}
+          </p>
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => removalDialog.current.close()}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              onClick={confirmRemoval}
+            >
+              Remove booking
+            </button>
+          </div>
+        </div>
+      </dialog>
     </section>
   );
 }
 
 function Schedule({
+  createCycle,
   support,
   detectors,
   updatePlanning,
@@ -443,14 +578,20 @@ function Schedule({
       messageTimer.current = window.setTimeout(() => setMessage(""), 5000);
   }
   const cycle = cycles.find((c) => c.name === cycleName);
-  const createForm = (
+  const cycleDialog = formMode && (
     <CycleSetup
-      key="create"
+      cycle={formMode === "edit" ? cycle : undefined}
       cycles={cycles}
-      onCancel={cycle ? closeForm : undefined}
+      onClose={closeForm}
       onSave={(name, calendar) => {
-        setCycles((items) => [...items, newCycle(name, calendar)]);
-        chooseCycle(name);
+        if (formMode === "edit") {
+          saveCycle(name, calendar);
+        } else {
+          createCycle(name, calendar);
+          chooseCycle(name);
+          announce("Created cycle " + name + ".");
+        }
+        closeForm();
       }}
     />
   );
@@ -458,7 +599,15 @@ function Schedule({
     return (
       <>
         <p>No cycles to plan.</p>
-        {createForm}
+        <button
+          ref={cycleActions}
+          className="button primary"
+          aria-haspopup="dialog"
+          onClick={() => setFormMode("add")}
+        >
+          Create cycle
+        </button>
+        {cycleDialog}
       </>
     );
   const schedule =
@@ -505,8 +654,6 @@ function Schedule({
     });
     const target = document.getElementById("booking-" + entry.id);
     if (!target) return;
-    const week = target.closest("details.week-card");
-    if (week) week.open = true;
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -591,17 +738,15 @@ function Schedule({
   function chooseCycle(name) {
     setCycleName(name);
     changeTab("");
-    setFormMode(null);
   }
   function closeForm() {
     setFormMode(null);
-    cycleActions.current?.focus();
+    requestAnimationFrame(() => cycleActions.current?.focus());
   }
   function saveCycle(name, calendar) {
     changeCycle((c) => ({ ...c, ...calendar, name }));
     if (name !== cycleName) updateCycleReferences(cycleName, name);
     setCycleName(name);
-    setFormMode(null);
     announce("Cycle updated.");
   }
   function deleteCycle() {
@@ -731,22 +876,24 @@ function Schedule({
         <div
           id="cycle-action-list"
           popover="auto"
-          className="cycle-action-list"
+          className="planner-action-list cycle-action-list"
         >
           <button
+            aria-haspopup="dialog"
             onClick={() => setFormMode("add")}
             popoverTarget="cycle-action-list"
             popoverTargetAction="hide"
           >
             Add cycle
           </button>
-          {admin && cycle.start && (
+          {admin && (
             <button
+              aria-haspopup="dialog"
               onClick={() => setFormMode("edit")}
               popoverTarget="cycle-action-list"
               popoverTargetAction="hide"
             >
-              Edit cycle
+              {cycle.start ? "Edit cycle" : "Set up cycle"}
             </button>
           )}
           {admin && (
@@ -761,15 +908,20 @@ function Schedule({
           )}
         </div>
       </div>
-      {formMode === "add" && createForm}
-      {admin && formMode !== "add" && (formMode === "edit" || !cycle.start) && (
-        <CycleSetup
-          key={"edit-" + cycle.name}
-          cycle={cycle}
-          cycles={cycles}
-          onSave={saveCycle}
-          onCancel={cycle.start ? closeForm : undefined}
-        />
+      {cycleDialog}
+      {!cycle.start && (
+        <div className="cycle-setup-prompt">
+          <p>This cycle needs a calendar before projects can be scheduled.</p>
+          {admin && (
+            <button
+              className="button secondary"
+              aria-haspopup="dialog"
+              onClick={() => setFormMode("edit")}
+            >
+              Set up calendar
+            </button>
+          )}
+        </div>
       )}
       <ScheduleTabs
         key={cycle.name}
@@ -785,113 +937,91 @@ function Schedule({
           }));
           announce("Schedule renamed to " + name + ".");
         }}
-      >
-        {schedule.id !== cycle.current && (
-          <div className="alternative-actions">
-            <button
-              className="button secondary"
-              onClick={() => {
-                changeCycle((c) => ({ ...c, current: schedule.id }));
-                announce("Current schedule updated.");
-              }}
-            >
-              Make current
-            </button>
-            <button
-              className="text-action"
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    "Delete " + schedule.name + " from " + cycleName + "?",
-                  )
-                )
-                  return;
-                changeCycle((c) => ({
-                  ...c,
-                  schedules: c.schedules.filter((s) => s.id !== schedule.id),
-                }));
-                changeTab("");
-              }}
-            >
-              Delete alternative
-            </button>
-          </div>
-        )}
-      </ScheduleTabs>
+        onMakeCurrent={() => {
+          changeCycle((c) => ({ ...c, current: schedule.id }));
+          announce("Current schedule updated.");
+        }}
+        onDelete={() => {
+          if (
+            !window.confirm(
+              "Delete " + schedule.name + " from " + cycleName + "?",
+            )
+          )
+            return;
+          changeCycle((c) => ({
+            ...c,
+            schedules: c.schedules.filter((s) => s.id !== schedule.id),
+          }));
+          changeTab("");
+        }}
+      />
       <p role="status" className="plan-status">
         {message}
       </p>
-      {mobile && cycle.start && <BeamSelector beam={beam} setBeam={setBeam} />}
-      {!cycle.start ? null : mobile ? (
-        <MobileSchedule
-          choices={choices}
-          openEditor={openEditor}
-          key={cycleName + "/" + schedule.id}
-          {...{
-            weeks,
-            beam,
-            cycle,
-            schedule,
-            projects,
-            place,
-            edit,
-            editOpen,
-            remove,
-          }}
-          toSchedule={toSchedule}
-          scheduled={scheduled}
-          scheduledList={scheduledList}
-        />
-      ) : (
+      {cycle.start && (
         <div className="schedule-layout">
-          <aside className="plan-panel project-palette">
-            <h2>
-              Active projects <span className="count">{active.length}</span>
-            </h2>
-            <fieldset className="palette-sort">
-              <legend>Sort by</legend>
-              <div className="sort-options">
-                {[
-                  ["flag", `Flagged for ${cycleName}`],
-                  ["priority", "Priority"],
-                ].map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      className="sr-only"
-                      type="radio"
-                      name="project-sort"
-                      value={value}
-                      checked={sort === value}
-                      onChange={() => setSort(value)}
-                    />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div
-              className="palette-project-list"
-              role="region"
-              aria-label="Active project list"
-              tabIndex={0}
-            >
-              <section className="unscheduled-projects">
-                <h3>
-                  To schedule <span>{toSchedule.length}</span>
-                </h3>
-                {toSchedule.map(paletteCard)}
-                {!toSchedule.length && (
-                  <p>
-                    {active.length
-                      ? "All active projects are scheduled."
-                      : "No active projects."}
-                  </p>
-                )}
-              </section>
+          {mobile ? (
+            <aside className="mobile-workload" aria-label="Active projects">
+              <p>
+                <strong>{toSchedule.length} to schedule</strong> ·{" "}
+                {scheduled.length} scheduled
+              </p>
               {scheduledList}
-            </div>
-          </aside>
+            </aside>
+          ) : (
+            <aside className="plan-panel project-palette">
+              <h2>
+                Active projects <span className="count">{active.length}</span>
+              </h2>
+              <fieldset className="palette-sort">
+                <legend>Sort by</legend>
+                <div className="sort-options">
+                  {[
+                    ["flag", `Flagged for ${cycleName}`],
+                    ["priority", "Priority"],
+                  ].map(([value, label]) => (
+                    <label key={value}>
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="project-sort"
+                        value={value}
+                        checked={sort === value}
+                        onChange={() => setSort(value)}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div
+                className="palette-project-list"
+                role="region"
+                aria-label="Active project list"
+                tabIndex={0}
+              >
+                <section className="unscheduled-projects">
+                  <h3>
+                    To schedule <span>{toSchedule.length}</span>
+                  </h3>
+                  {toSchedule.map(paletteCard)}
+                  {!toSchedule.length && (
+                    <p>
+                      {active.length
+                        ? "All active projects are scheduled."
+                        : "No active projects."}
+                    </p>
+                  )}
+                </section>
+                {scheduledList}
+              </div>
+            </aside>
+          )}
           <BeamAgenda
+            key={cycleName + "/" + schedule.id}
+            mobile={mobile}
+            toSchedule={toSchedule}
+            scheduled={scheduled}
             choices={choices}
             openEditor={openEditor}
             weeks={weeks}
@@ -925,6 +1055,9 @@ export default function CyclePlanner({
   updatePlanning,
   updateCycleReferences,
 }) {
+  function createCycle(name, calendar) {
+    setCycles((items) => [...items, newCycle(name, calendar)]);
+  }
   const [editingId, setEditingId] = useState(null);
   const trigger = useRef(null);
   const project = projects.find((p) => p.id === editingId);
@@ -954,12 +1087,13 @@ export default function CyclePlanner({
       <p className="page-subtitle">
         {scheduleView
           ? mobile
-            ? "Open a week to add projects or edit planning notes."
+            ? "Choose a beamline, then tap Add project in the week you want."
             : "Drag a project into a week, or choose Add project in that week."
           : "Set project priorities and choose a CHESS run cycle to plan."}
       </p>
       {scheduleView ? (
         <Schedule
+          createCycle={createCycle}
           support={support}
           detectors={detectors}
           updatePlanning={updatePlanning}
@@ -974,6 +1108,7 @@ export default function CyclePlanner({
         />
       ) : (
         <PriorityBoard
+          createCycle={createCycle}
           projects={projects.filter((p) => p.active)}
           {...{ cycles, updatePlanning, openEditor }}
         />

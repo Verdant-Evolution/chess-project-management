@@ -48,6 +48,9 @@
   --radius: 12px;
   --control-height: 40px;
   --control-radius: 8px;
+  --chevron-inset: 12px;
+  --chevron-size: 14px;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23877b70' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --control-font: 14px;
   --field-font: 16px;
   --on-danger: #ffffff;
@@ -97,38 +100,9 @@
   --status-active-bg: #20382e;
   --status-active-border: #507b64;
 }
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-shrink: 0;
-  min-height: var(--control-height);
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--control-font);
-  white-space: nowrap;
-}
-.theme-toggle:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
 @media (max-width: 580px) {
   :root {
     --control-height: 44px;
-  }
-  .theme-toggle {
-    width: var(--control-height);
-    padding: 8px;
-    min-height: var(--control-height);
-    border-radius: var(--control-radius);
-    font-size: var(--control-font);
-  }
-  .theme-toggle span {
-    display: none;
   }
   .header-right {
     gap: 12px;
@@ -257,6 +231,7 @@ p {
   background: var(--purple);
 }
 .header-avatar {
+  padding: 0;
   display: grid;
   place-items: center;
   background: var(--purple-soft);
@@ -338,9 +313,32 @@ h1 > span {
   background: var(--surface-hover);
 }
 .new-project {
-  min-height: var(--control-height);
-  padding: 0 14px;
-  font-size: var(--control-font);
+  position: relative;
+  min-height: 32px;
+  gap: 5px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+@media (max-width: 399px) {
+  .new-project-noun {
+    display: none;
+  }
+}
+@media (max-width: 349px) {
+  .new-project > span {
+    display: none;
+  }
+  .new-project {
+    width: 34px;
+    padding: 0;
+  }
+}
+@media (pointer: coarse) {
+  .new-project::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 .profile-strip {
   display: flex;
@@ -423,8 +421,14 @@ h1 > span {
   margin-top: 24px;
 }
 .projects-section .section-toolbar {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "heading search actions";
+  align-items: center;
   margin-bottom: 12px;
+}
+.projects-section .section-title {
+  grid-area: heading;
 }
 .section-toolbar {
   display: flex;
@@ -455,12 +459,16 @@ h2 {
   height: 22px;
   border-radius: 6px;
 }
-.table-controls {
+.project-list-actions {
+  grid-area: actions;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 .search-field {
+  grid-area: search;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -781,7 +789,7 @@ tbody tr:focus-within {
   align-items: center;
   gap: 4px;
   min-height: var(--control-height);
-  padding: 0 8px;
+  padding: 0 var(--chevron-inset) 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--control-radius);
   background: var(--surface);
@@ -1107,22 +1115,6 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
 .project-detail-field select {
   cursor: pointer;
 }
-.select-with-chevron {
-  position: relative;
-  min-width: 0;
-}
-.select-with-chevron select {
-  appearance: none;
-  padding-right: 38px;
-}
-.select-with-chevron > svg {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  transform: translateY(-50%);
-  color: var(--text-secondary);
-  pointer-events: none;
-}
 .project-field-help {
   color: var(--muted);
   font-size: 13px;
@@ -1432,11 +1424,6 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
     line-height: 1.5;
     margin: 2px 0 0;
   }
-  .table-controls .new-project {
-    min-height: var(--control-height);
-    padding: 0 14px;
-    font-size: var(--control-font);
-  }
   .site-header {
     padding: 16px 5%;
     gap: 20px;
@@ -1487,9 +1474,6 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
   .section-toolbar {
     gap: 15px;
   }
-  .table-controls {
-    gap: 12px;
-  }
   .search-field input {
     width: 120px;
     font-size: var(--control-font);
@@ -1533,6 +1517,18 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
     font-size: 12px;
   }
 }
+@media (max-width: 720px) {
+  .projects-section .section-toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "heading actions"
+      "search search";
+    gap: 6px clamp(6px, 2vw, 12px);
+  }
+  .search-field {
+    justify-self: stretch;
+  }
+}
 @media (max-width: 580px) {
   .site-header {
     gap: 14px;
@@ -1541,9 +1537,9 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
     font-size: 18px;
   }
   .header-avatar {
-    width: 31px;
-    height: 31px;
-    font-size: 12px;
+    width: 44px;
+    height: 44px;
+    font-size: 13px;
   }
   .header-right {
     gap: 12px;
@@ -1610,13 +1606,11 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
   .section-title h2 {
     font-size: 16px;
   }
-  .table-controls {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  .projects-section .section-title,
+  .project-list-actions {
+    gap: 6px;
   }
   .search-field {
-    flex: 1 1 calc(100% - 140px);
     min-width: 0;
     min-height: var(--control-height);
     border-radius: var(--control-radius);
@@ -1629,7 +1623,6 @@ button.milestone-button:not(:disabled):hover .milestone-dot {
     font-size: var(--control-font);
   }
   .toggle-label {
-    margin-left: auto;
     font-size: 12px;
     gap: 7px;
     min-height: var(--control-height);
@@ -2636,7 +2629,6 @@ th[aria-sort="descending"] .table-sort-button svg {
   .project-status-control {
     min-height: var(--control-height);
     border-radius: var(--control-radius);
-    padding: 0 8px;
     border: 1px solid var(--border-strong);
     background: var(--surface);
   }
@@ -2727,11 +2719,6 @@ button:disabled:hover {
 body:has(dialog.team-sidebar[open]) {
   overflow: hidden;
 }
-@media (max-width: 580px) {
-  body.project-team-layout .header-avatar {
-    display: none;
-  }
-}
 
 dialog.team-sidebar:not([open]) {
   display: none;
@@ -2765,22 +2752,106 @@ dialog.team-sidebar:not([open]) {
   color: var(--text);
 }
 
-.portal-settings-link {
-  display: inline-flex;
+.site-navigation:not([popover]) {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: var(--control-height);
-  padding: 0 8px;
-  border-radius: var(--control-radius);
-  color: var(--text-secondary);
-  font-size: var(--control-font);
-  text-decoration: none;
+  gap: 2px;
 }
-.portal-settings-link:hover,
-.portal-settings-link[aria-current] {
+.site-navigation a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: var(--control-radius);
+}
+.site-navigation a:hover {
   background: var(--surface-hover);
+  color: var(--text);
+}
+.site-navigation a[aria-current] {
+  background: var(--purple-soft);
   color: var(--purple);
+}
+.nav-trigger.icon-button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.site-navigation[popover],
+.user-preferences {
+  position: fixed;
+  inset: calc(var(--site-header-height) + 4px) 5% auto auto;
+  margin: 0;
+  width: min(224px, 90vw);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: 0 5px 18px var(--shadow);
+}
+@supports (position-area: bottom) {
+  .site-navigation[popover],
+  .user-preferences {
+    position-anchor: auto;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-inline;
+    inset: auto;
+    justify-self: end;
+    margin-top: 6px;
+  }
+}
+.site-navigation[popover] a {
+  min-height: 44px;
+}
+.header-avatar:hover,
+.header-avatar:has(+ :popover-open) {
+  border-color: var(--accent-border);
+}
+.user-preferences {
+  width: min(208px, 90vw);
+  padding: 16px;
+  color: var(--text);
+}
+.user-preferences > strong {
+  font-size: 15px;
+}
+.theme-choice {
+  display: flex;
+  padding: 3px;
+  margin: 10px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+.theme-choice legend {
+  padding: 0 5px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 550;
+}
+.theme-choice label {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+.theme-choice label span {
+  display: grid;
+  place-items: center;
+  min-height: var(--control-height);
+  padding: 0 18px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+.theme-choice input:checked + span {
+  background: var(--action);
+  color: var(--on-accent);
+}
+.theme-choice input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .portal-lists {
   margin-top: 24px;
@@ -2863,14 +2934,28 @@ dialog.team-sidebar:not([open]) {
   color: var(--danger);
 }
 @media (max-width: 580px) {
-  .portal-settings-link {
-    width: var(--control-height);
-    padding: 0;
-  }
-  .portal-settings-link span {
-    display: none;
-  }
   .resource-items button {
     min-height: 44px;
+  }
+}
+
+/* Keep the native picker while reserving the same space for every dropdown arrow. */
+:root select:not([multiple]):not([size]),
+:root .booking-fields .planner-choice-select {
+  appearance: none;
+  padding-inline-end: calc(var(--chevron-inset) + var(--chevron-size) + 8px);
+  background-image: var(--select-chevron);
+  background-size: var(--chevron-size) var(--chevron-size);
+  background-position: right var(--chevron-inset) center;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 6px;
+  }
+  .planner-choice-select select {
+    opacity: 1;
   }
 }
