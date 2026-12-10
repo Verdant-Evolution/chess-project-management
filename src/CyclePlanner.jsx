@@ -11,6 +11,7 @@ import {
   newCycle,
   priorities,
   reservedNote,
+  updateNote,
 } from "./plannerData.js";
 import "./planner.css";
 
@@ -20,7 +21,7 @@ import PrioritySelect from "./PrioritySelect.jsx";
 import PlannerProjectEditor from "./PlannerProjectEditor.jsx";
 import ScheduleTabs from "./ScheduleTabs.jsx";
 import CycleSetup from "./CycleSetup.jsx";
-import BookingDetails from "./BookingDetails.jsx";
+import BookingCells from "./BookingCells.jsx";
 import MoveBooking from "./MoveBooking.jsx";
 
 const compact = window.matchMedia("(max-width: 780px)");
@@ -222,7 +223,7 @@ function BeamSelector({ beam, setBeam }) {
   );
 }
 
-function BeamAgenda({
+function BeamScheduleTable({
   mobile,
   toSchedule,
   scheduled,
@@ -259,7 +260,7 @@ function BeamAgenda({
     const week = removalWeek.current;
     (
       week.querySelector(".agenda-placement :is(select, button):enabled") ||
-      week.querySelector("h3")
+      week.querySelector("th")
     ).focus({ preventScroll: true });
   }
   return (
@@ -270,225 +271,257 @@ function BeamAgenda({
           <span className="sr-only">{beam} schedule · </span>Cycle {cycle.name}
         </h2>
       </div>
-      <div className="beam-weeks" aria-label={beam + " weekly schedule"}>
-        {weeks.map((week) => {
-          const context = beam + " week " + week.label;
-          const entries = schedule.entries.filter(
-            (entry) => entry.beam === beam && entry.week === week.index,
-          );
-          const repeatBookings = scheduled.filter(
-            (project) =>
-              !entries.some((entry) => entry.projectId === project.id),
-          );
-          const hasCandidates = toSchedule.length + repeatBookings.length > 0;
-          return (
-            <section
-              className={"agenda-week" + (week.bookable ? "" : " reserved")}
-              key={beam + week.index}
-              data-drag-over={dragWeek === week.index || undefined}
-              onDragOver={(event) => {
-                if (
-                  week.bookable &&
-                  event.dataTransfer.types.includes(dragType)
-                ) {
-                  event.preventDefault();
-                  setDragWeek(week.index);
-                }
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget))
+      <div
+        key={beam}
+        className="schedule-table-scroll"
+        role="region"
+        aria-label={beam + " schedule, scroll horizontally"}
+        tabIndex={0}
+      >
+        <table className="beam-schedule">
+          <caption className="sr-only">
+            {beam} schedule for cycle {cycle.name}
+          </caption>
+          <colgroup>
+            <col className="week-column" />
+            <col className="date-column" />
+            <col className="project-column" />
+            {fields.map((field) => (
+              <col key={field} data-field={field} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              {["Week", "Date", "Project", ...fields].map((field) => (
+                <th key={field} scope="col">
+                  {field}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {weeks.map((week) => {
+            const context = beam + " week " + week.label;
+            const entries = schedule.entries.filter(
+              (entry) => entry.beam === beam && entry.week === week.index,
+            );
+            const repeatBookings = scheduled.filter(
+              (project) =>
+                !entries.some((entry) => entry.projectId === project.id),
+            );
+            const hasCandidates = toSchedule.length + repeatBookings.length > 0;
+            const rows = entries.length && week.bookable ? entries : [null];
+            return (
+              <tbody
+                className={"agenda-week" + (week.bookable ? "" : " reserved")}
+                key={beam + week.index}
+                data-drag-over={dragWeek === week.index || undefined}
+                onDragOver={(event) => {
+                  if (
+                    week.bookable &&
+                    event.dataTransfer.types.includes(dragType)
+                  ) {
+                    event.preventDefault();
+                    setDragWeek(week.index);
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    setDragWeek(null);
+                }}
+                onDrop={(event) => {
                   setDragWeek(null);
-              }}
-              onDrop={(event) => {
-                setDragWeek(null);
-                if (
-                  !week.bookable ||
-                  !event.dataTransfer.types.includes(dragType)
-                )
-                  return;
-                event.preventDefault();
-                try {
-                  place(
-                    JSON.parse(event.dataTransfer.getData(dragType)),
-                    beam,
-                    week.index,
-                  );
-                } catch {
-                  /* Ignore unrelated drops. */
-                }
-              }}
-            >
-              <header className="agenda-week-heading">
-                <div className="agenda-date">
-                  <h3 tabIndex={-1}>
-                    {week.bookable ? "Week " + week.label : week.label}
-                  </h3>
-                  <span>{week.date}</span>
-                </div>
-                {week.bookable && (
-                  <div className="agenda-placement">
-                    {!mobile && selection ? (
-                      <button
-                        className="place-project"
-                        aria-label={"Place selected project in " + context}
-                        onClick={() => place(selection, beam, week.index)}
-                      >
-                        Place selected project here
-                      </button>
-                    ) : (
-                      <label className="place-project">
-                        <span aria-hidden="true">
-                          {hasCandidates
-                            ? "+ Add project"
-                            : "No more active projects"}
-                        </span>
-                        <select
-                          aria-label={"Add project to " + context}
-                          value=""
-                          disabled={!hasCandidates}
-                          onChange={(event) =>
-                            place(
-                              { projectId: Number(event.target.value) },
-                              beam,
-                              week.index,
-                            )
-                          }
-                        >
-                          <option value="" disabled>
-                            Choose a project
-                          </option>
-                          {[
-                            ["To schedule", toSchedule],
-                            ["Already scheduled", repeatBookings],
-                          ].map(
-                            ([label, options]) =>
-                              options.length > 0 && (
-                                <optgroup key={label} label={label}>
-                                  {options.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      {isFlagged(p, cycle.name) ? "⚑ " : ""}#
-                                      {p.id} · {p.name}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ),
-                          )}
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                )}
-              </header>
-              {!week.bookable ? (
-                <p className="reserved-note">
-                  {reservedNote(cycle, beam, week)}
-                </p>
-              ) : (
-                <div className="week-bookings">
-                  {entries.map((entry) => {
-                    const project = projects.find(
-                      (p) => p.id === entry.projectId,
+                  if (
+                    !week.bookable ||
+                    !event.dataTransfer.types.includes(dragType)
+                  )
+                    return;
+                  event.preventDefault();
+                  try {
+                    place(
+                      JSON.parse(event.dataTransfer.getData(dragType)),
+                      beam,
+                      week.index,
                     );
-                    if (!project) return null;
-                    const detector = entry.notes.Detector;
-                    const detectorName =
-                      choices.Detector.items.find(
-                        (item) => item.id === detector?.detectorId,
-                      )?.name ||
-                      detector?.name ||
-                      (typeof detector === "string" ? detector : "");
-                    const person = entry.notes["PI/Point Person"];
-                    return (
-                      <article className="agenda-booking" key={entry.id}>
-                        <BookingCard
-                          project={project}
-                          selection={{
-                            projectId: project.id,
-                            entryId: entry.id,
-                          }}
-                          selected={
-                            mobile ? undefined : selection?.entryId === entry.id
-                          }
-                          onSelect={mobile ? undefined : select}
-                          openEditor={openEditor}
-                        />
-                        {(detectorName || person) && (
-                          <dl className="booking-facts">
-                            {detectorName && (
-                              <div>
-                                <dt>Detector</dt>
-                                <dd>{detectorName}</dd>
+                  } catch {
+                    /* Ignore unrelated drops. */
+                  }
+                }}
+              >
+                {rows.map((entry, index) => {
+                  const project =
+                    entry && projects.find((p) => p.id === entry.projectId);
+                  return (
+                    <tr key={entry?.id ?? "open"}>
+                      {index === 0 && (
+                        <>
+                          <th
+                            scope="rowgroup"
+                            rowSpan={rows.length}
+                            tabIndex={-1}
+                          >
+                            {week.bookable ? "Week " + week.label : week.label}
+                            {rows.length > 1 && (
+                              <small>{rows.length} projects</small>
+                            )}
+                          </th>
+                          <td className="week-date" rowSpan={rows.length}>
+                            {week.date}
+                          </td>
+                        </>
+                      )}
+                      {week.bookable ? (
+                        <>
+                          <td className="schedule-project-cell">
+                            {index === 0 && (
+                              <div className="agenda-placement">
+                                {!mobile && selection ? (
+                                  <button
+                                    className="place-project"
+                                    aria-label={
+                                      "Place selected project in " + context
+                                    }
+                                    onClick={() =>
+                                      place(selection, beam, week.index)
+                                    }
+                                  >
+                                    Place selected project here
+                                  </button>
+                                ) : (
+                                  <label className="place-project">
+                                    <span aria-hidden="true">
+                                      {hasCandidates
+                                        ? "+ Add project"
+                                        : "No more active projects"}
+                                    </span>
+                                    <select
+                                      aria-label={"Add project to " + context}
+                                      value=""
+                                      disabled={!hasCandidates}
+                                      onChange={(event) =>
+                                        place(
+                                          {
+                                            projectId: Number(
+                                              event.target.value,
+                                            ),
+                                          },
+                                          beam,
+                                          week.index,
+                                        )
+                                      }
+                                    >
+                                      <option value="" disabled>
+                                        Choose a project
+                                      </option>
+                                      {[
+                                        ["To schedule", toSchedule],
+                                        ["Already scheduled", repeatBookings],
+                                      ].map(
+                                        ([label, options]) =>
+                                          options.length > 0 && (
+                                            <optgroup key={label} label={label}>
+                                              {options.map((p) => (
+                                                <option key={p.id} value={p.id}>
+                                                  {isFlagged(p, cycle.name)
+                                                    ? "⚑ "
+                                                    : ""}
+                                                  #{p.id} · {p.name}
+                                                </option>
+                                              ))}
+                                            </optgroup>
+                                          ),
+                                      )}
+                                    </select>
+                                  </label>
+                                )}
                               </div>
                             )}
-                            {person && (
-                              <div>
-                                <dt>Point person</dt>
-                                <dd>{person}</dd>
-                              </div>
+                            {project && (
+                              <>
+                                <BookingCard
+                                  project={project}
+                                  selection={{
+                                    projectId: project.id,
+                                    entryId: entry.id,
+                                  }}
+                                  selected={
+                                    mobile
+                                      ? undefined
+                                      : selection?.entryId === entry.id
+                                  }
+                                  onSelect={mobile ? undefined : select}
+                                  openEditor={openEditor}
+                                />
+                                <div className="booking-controls">
+                                  {mobile && (
+                                    <MoveBooking
+                                      entry={entry}
+                                      weeks={weeks}
+                                      schedule={schedule}
+                                      place={place}
+                                    />
+                                  )}
+                                  <button
+                                    className="button secondary remove-booking"
+                                    aria-haspopup="dialog"
+                                    aria-label={
+                                      "Remove project " +
+                                      project.id +
+                                      " from " +
+                                      context
+                                    }
+                                    onClick={(event) =>
+                                      requestRemoval(
+                                        entry,
+                                        project,
+                                        week,
+                                        event.currentTarget,
+                                      )
+                                    }
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </>
                             )}
-                          </dl>
-                        )}
-                        <BookingDetails
-                          choices={choices}
-                          fields={fields}
-                          project={project}
-                          notes={entry.notes}
-                          title="Booking details"
-                          context={
-                            "project " + entry.projectId + " in " + context
-                          }
-                          update={(field, value) => edit(entry, field, value)}
-                        />
-                        <div className="booking-controls">
-                          {mobile && (
-                            <MoveBooking
-                              entry={entry}
-                              weeks={weeks}
-                              schedule={schedule}
-                              place={place}
-                            />
-                          )}
-                          <button
-                            className="button secondary remove-booking"
-                            aria-haspopup="dialog"
-                            aria-label={
-                              "Remove project " +
-                              project.id +
-                              " from " +
+                          </td>
+                          <BookingCells
+                            choices={choices}
+                            fields={fields}
+                            project={project}
+                            notes={
+                              entry
+                                ? entry.notes
+                                : schedule.openNotes?.[beam]?.[week.index]
+                            }
+                            context={
+                              (entry
+                                ? "project " + entry.projectId
+                                : "open slot") +
+                              " in " +
                               context
                             }
-                            onClick={(event) =>
-                              requestRemoval(
-                                entry,
-                                project,
-                                week,
-                                event.currentTarget,
-                              )
+                            update={(field, value) =>
+                              entry
+                                ? edit(entry, field, value)
+                                : editOpen(beam, week.index, field, value)
                             }
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                  {!entries.length && (
-                    <BookingDetails
-                      choices={choices}
-                      fields={fields}
-                      notes={schedule.openNotes?.[beam]?.[week.index]}
-                      title="Week details"
-                      context={"open slot in " + context}
-                      update={(field, value) =>
-                        editOpen(beam, week.index, field, value)
-                      }
-                    />
-                  )}
-                </div>
-              )}
-            </section>
-          );
-        })}
+                          />
+                        </>
+                      ) : (
+                        <td
+                          colSpan={fields.length + 1}
+                          className="reserved-note"
+                        >
+                          {reservedNote(cycle, beam, week)}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            );
+          })}
+        </table>
       </div>
       <dialog
         ref={removalDialog}
@@ -724,7 +757,7 @@ function Schedule({
           ...s.openNotes,
           [beam]: {
             ...weeks,
-            [week]: { ...weeks[week], [field]: value },
+            [week]: updateNote(weeks[week], field, value),
           },
         },
       };
@@ -829,7 +862,7 @@ function Schedule({
     const id = entry.id;
     changeEntries((entries) =>
       entries.map((e) =>
-        e.id === id ? { ...e, notes: { ...e.notes, [field]: value } } : e,
+        e.id === id ? { ...e, notes: updateNote(e.notes, field, value) } : e,
       ),
     );
   }
@@ -1017,7 +1050,7 @@ function Schedule({
               </div>
             </aside>
           )}
-          <BeamAgenda
+          <BeamScheduleTable
             key={cycleName + "/" + schedule.id}
             mobile={mobile}
             toSchedule={toSchedule}

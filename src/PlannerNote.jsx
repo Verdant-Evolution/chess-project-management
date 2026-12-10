@@ -2,26 +2,6 @@ import React from "react";
 
 import { ChoiceSelect } from "./PlannerChoices.jsx";
 
-function SwapCheckbox({ value, label, onChange }) {
-  const text = String(value ?? "").trim();
-  const checked = /^(yes|y|true|1|on)$/i.test(text);
-  const needsReview = !checked && !/^(no|n|false|0|off)?$/i.test(text);
-  return (
-    <span className="swap-field">
-      <input
-        type="checkbox"
-        aria-label={label}
-        ref={(input) => {
-          if (input) input.indeterminate = needsReview;
-        }}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {needsReview && <small>Previous entry: {text}</small>}
-    </span>
-  );
-}
-
 export default function PlannerNote({
   field,
   choices,
@@ -29,8 +9,20 @@ export default function PlannerNote({
   value = "",
   onChange,
 }) {
-  if (field === "FAST/SMB Swap")
-    return <SwapCheckbox {...{ value, label, onChange }} />;
+  if (field === "Program Sponsor") {
+    return (
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="" aria-label="No selection" />
+        {["FAST", "SMB", "Director", "Other"].map((sponsor) => (
+          <option key={sponsor}>{sponsor}</option>
+        ))}
+      </select>
+    );
+  }
   if (choices[field]) {
     return <ChoiceSelect {...choices[field]} {...{ label, value, onChange }} />;
   }

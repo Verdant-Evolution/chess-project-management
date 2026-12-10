@@ -46,6 +46,7 @@
   --backdrop: #17121966;
   --shadow: #211b2814;
   --radius: 12px;
+  --menu-shadow: 0 8px 24px var(--shadow), 0 2px 5px var(--shadow);
   --control-height: 40px;
   --control-radius: 8px;
   --chevron-inset: 12px;
@@ -2789,9 +2790,9 @@ dialog.team-sidebar:not([open]) {
   width: min(224px, 90vw);
   padding: 5px;
   border: 1px solid var(--border);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 5px 18px var(--shadow);
+  box-shadow: var(--menu-shadow);
 }
 @supports (position-area: bottom) {
   .site-navigation[popover],
@@ -2939,15 +2940,99 @@ dialog.team-sidebar:not([open]) {
   }
 }
 
-/* Keep the native picker while reserving the same space for every dropdown arrow. */
+/* Reserve space for the shared chevron even when the operating system draws the menu. */
 :root select:not([multiple]):not([size]),
-:root .booking-fields .planner-choice-select {
+:root .booking-field .planner-choice-select {
   appearance: none;
   padding-inline-end: calc(var(--chevron-inset) + var(--chevron-size) + 8px);
   background-image: var(--select-chevron);
   background-size: var(--chevron-size) var(--chevron-size);
   background-position: right var(--chevron-inset) center;
   background-repeat: no-repeat;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  @media (forced-colors: none) {
+    :root select:not([multiple]):not([size]),
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    :root select:open,
+    .planner-choice-select:has(select:open),
+    .place-project:has(select:open) {
+      border-color: var(--accent-border);
+      box-shadow: 0 0 0 2px var(--active-ring);
+    }
+    ::picker(select) {
+      box-sizing: border-box;
+      min-inline-size: min(100%, max(10rem, anchor-size(width)));
+      max-inline-size: min(30rem, calc(100vw - 16px));
+      max-block-size: min(22rem, 50dvh);
+      overflow: auto;
+      overscroll-behavior: contain;
+      margin-block: 4px;
+      padding: 5px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--menu-shadow);
+      font-family: inherit;
+      font-size: var(--control-font);
+      font-weight: 400;
+      line-height: 1.4;
+    }
+    select option {
+      align-items: center;
+      gap: 8px;
+      min-block-size: 34px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: var(--control-radius);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    select optgroup {
+      padding: 4px 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    select optgroup option {
+      color: var(--text);
+      font-size: var(--control-font);
+      font-weight: 400;
+    }
+    select option:checked {
+      background-color: var(--purple-soft);
+      color: var(--purple);
+      font-weight: 600;
+    }
+    select option:enabled:is(:hover, :focus-visible) {
+      background-color: var(--surface-hover);
+      outline: 1px solid var(--accent-border);
+      outline-offset: -1px;
+    }
+    select option:disabled {
+      color: var(--muted);
+      cursor: default;
+    }
+    select option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: var(--purple);
+    }
+    select option[value=""]:empty::after {
+      content: "Clear selection";
+      color: var(--muted);
+    }
+    @media (pointer: coarse) {
+      select option { min-block-size: 44px; }
+    }
+  }
 }
 @media (forced-colors: active) {
   :root select:not([multiple]):not([size]) {

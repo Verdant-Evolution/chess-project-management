@@ -39,7 +39,10 @@
 }
 .priority-grid {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(122px, 15%) minmax(140px, 22%);
+  grid-template-columns: minmax(200px, 1fr) minmax(122px, 15%) minmax(
+      140px,
+      22%
+    );
   gap: 12px;
   align-items: center;
 }
@@ -204,12 +207,12 @@
   background: var(--surface-hover);
 }
 .planner-action-list {
-  padding: 4px;
+  padding: 5px;
   min-width: 150px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 6px 16px var(--shadow);
+  box-shadow: var(--menu-shadow);
 }
 @supports (position-area: bottom) {
   .cycle-action-list {
@@ -230,7 +233,7 @@
   font-size: 14px;
   color: var(--text);
   background: transparent;
-  border-radius: 4px;
+  border-radius: var(--control-radius);
 }
 .planner-action-list button.danger {
   color: var(--danger);
@@ -433,7 +436,6 @@
   font-weight: 400;
 }
 .beam-panel {
-  container: beam-agenda / inline-size;
   padding: 0;
   overflow: clip;
 }
@@ -441,183 +443,133 @@
   padding: 14px 18px;
   margin: 0;
 }
-.agenda-week {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: 20px;
-  padding: 18px;
+.schedule-table-scroll {
+  --week-width: 6rem;
+  scroll-padding-inline-start: var(--week-width);
+  max-width: 100%;
+  max-height: 74dvh;
+  overflow: auto;
+  scrollbar-color: var(--border-strong) var(--surface-muted);
+}
+.schedule-table-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.beam-schedule {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  --field-height: 36px;
+}
+.beam-schedule col {
+  width: 10rem;
+}
+.beam-schedule .week-column {
+  width: var(--week-width);
+}
+.beam-schedule .date-column {
+  width: 7rem;
+}
+.beam-schedule .project-column {
+  width: 16rem;
+}
+.beam-schedule col[data-field="Sample Status"] {
+  width: 16rem;
+}
+.beam-schedule col[data-field$="CHESS Support"] {
+  width: 12rem;
+}
+.beam-schedule tr > :is(td, th) {
+  padding: 8px;
+  height: auto;
+  border: 0;
   border-top: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
-.agenda-week[data-drag-over] {
-  box-shadow: inset 0 0 0 2px var(--action);
+.beam-schedule thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 10px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-weight: 600;
+  box-shadow: 0 1px var(--border);
+}
+.beam-schedule tbody tr {
+  cursor: default;
+}
+.beam-schedule thead th:first-child {
+  inset-inline-start: 0;
+  z-index: 3;
+}
+.beam-schedule th[scope="rowgroup"] {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.beam-schedule th small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.beam-schedule .week-date {
+  white-space: nowrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.beam-schedule .reserved tr,
+.beam-schedule .reserved th {
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+.beam-schedule .reserved-note {
+  vertical-align: middle;
+  font-size: 14px;
+}
+.agenda-week[data-drag-over] .schedule-project-cell {
   background: var(--purple-soft);
-}
-.agenda-week:not(.reserved) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.agenda-week-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.agenda-week:not(.reserved) .agenda-date {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  box-shadow: inset 0 0 0 2px var(--action);
 }
 .agenda-placement {
   text-align: right;
 }
-.agenda-date h3 {
-  margin: 0 0 2px;
-  font-size: 16px;
-}
-.agenda-date > span {
-  color: var(--muted);
-  font-size: 14px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.agenda-week.reserved {
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-}
-.reserved-note {
-  align-self: center;
-  font-size: 14px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.reserved-note:empty {
-  display: none;
-}
-.week-bookings {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  align-content: start;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-}
-.agenda-booking {
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px 12px;
-}
-.agenda-booking + .agenda-booking {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.agenda-booking .booking-card {
-  grid-column: 1;
-  padding: 10px 14px;
-  font-size: 16px;
-}
-.agenda-booking .booking-card strong {
-  margin-bottom: 3px;
+.agenda-placement + .booking-card {
+  margin-top: 6px;
 }
 .booking-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
+  gap: 6px;
+  margin-top: 6px;
 }
-.agenda-booking .remove-booking {
+.booking-controls .remove-booking {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  padding-inline: 12px;
+  padding-inline: 10px;
 }
-.agenda-booking .remove-booking:hover {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
-.booking-facts {
-  font-size: 14px;
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0;
-}
-.booking-facts div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-.booking-facts dt {
-  color: var(--muted);
-}
-.booking-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.beam-panel .week-notes {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-.beam-panel .week-notes[open] {
-  width: 100%;
-}
-.beam-panel .week-notes summary {
-  width: fit-content;
-  padding: 6px 0;
-  color: var(--purple);
-  font-size: 14px;
-  cursor: pointer;
-}
-.booking-fields {
-  --field-height: 38px;
-  display: grid;
-  gap: 12px;
-}
-.beam-panel .booking-fields {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  padding: 14px;
-  margin: 6px 0;
-  border-radius: 8px;
-  background: var(--surface-muted);
-}
-.booking-fields > label {
-  min-width: 0;
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  row-gap: 4px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.booking-fields :is(.planner-note, .planner-choice-select) {
+.booking-field .planner-note,
+.booking-field .planner-choice-select {
   color: var(--text);
-  font-weight: 400;
   font-size: 14px;
 }
-.booking-fields :is(textarea, .note-measure, .planner-choice-select) {
+.booking-field :is(textarea, .note-measure, .planner-choice-select) {
   min-height: var(--field-height);
   padding: 7px 9px;
 }
-.booking-fields .planner-note textarea {
+.booking-field .planner-note textarea {
   border-radius: 6px;
   border-color: var(--border);
   background: var(--input);
-}
-.booking-fields .swap-field {
-  min-height: var(--field-height);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.booking-fields label:has(.swap-field) {
-  text-align: center;
 }
 .place-project {
   position: relative;
@@ -647,18 +599,6 @@
 button.place-project {
   border-color: var(--accent-border);
   color: var(--purple);
-}
-@container beam-agenda (max-width: 660px) {
-  .agenda-week {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .agenda-date {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-  }
 }
 /* The mirror participates in layout so wrapping, pastes and font changes
    resize the row even when the note is loaded before the editor is focused. */
@@ -838,41 +778,18 @@ button.place-project {
     padding: 10px 14px;
     flex-wrap: wrap;
   }
-  .agenda-week {
-    padding: 14px;
-  }
-  .agenda-booking {
-    gap: 4px 8px;
-  }
-  .agenda-booking .booking-card {
-    grid-column: 1 / -1;
-    cursor: pointer;
-  }
-  .agenda-booking .week-notes:not([open]) {
-    grid-column: 1;
-    align-self: center;
-  }
-  .booking-controls {
-    grid-column: 2;
-    grid-row: auto;
-    justify-self: end;
-  }
   .cycle-planner .move-booking {
     width: 6.8rem;
     padding: 6px 8px;
     font-size: 14px;
   }
-  .beam-panel .week-notes summary,
   .agenda-placement .place-project {
     min-height: 44px;
   }
-  .beam-panel .week-notes summary {
-    padding-block: 12px;
-  }
-  .beam-panel .booking-fields {
+  .beam-schedule {
     --field-height: 44px;
   }
-  .booking-fields :is(.planner-note, .planner-choice-select) {
+  .booking-field :is(.planner-note, .planner-choice-select) {
     font-size: 16px;
   }
 }
@@ -1058,27 +975,13 @@ select.priority-select {
 .planner-choice-select:focus-within {
   outline: 2px solid var(--focus);
 }
-.swap-field {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.swap-field input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  margin: 4px 0;
-  padding: 0;
-  accent-color: var(--action);
-  cursor: pointer;
-}
-
 .booking-sample-status {
   display: grid;
   align-content: start;
   min-width: 0;
   gap: 4px;
 }
+.booking-field > select,
 .booking-sample-status select {
   width: 100%;
   min-height: var(--field-height);

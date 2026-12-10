@@ -12,7 +12,7 @@ export const beams = {
     "Primary CHESS Support",
     "Secondary CHESS Support",
     "BTR Name",
-    "FAST/SMB Swap",
+    "Program Sponsor",
   ],
   ID3A: [
     "Sample Status",
@@ -20,9 +20,15 @@ export const beams = {
     "DCM/ML",
     "Staging",
     "Detector",
-    "FAST/SMB Swap",
+    "Program Sponsor",
   ],
 };
+
+export function updateNote(notes, field, value) {
+  const next = { ...notes, [field]: value };
+  if (field === "Program Sponsor") delete next["FAST/SMB Swap"];
+  return next;
+}
 
 export function reservedNote(cycle, beam, week) {
   return cycle.exampleAlignment && beam === "ID1A3" && week.index === 0
