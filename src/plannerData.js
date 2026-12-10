@@ -4,13 +4,13 @@ const storageKey = "cornell-chess-cycle-planner-v1";
 export const priorities = ["Unassigned", "High", "Medium", "Low"];
 export const beams = {
   ID1A3: [
-    "Sample Status",
     "PI/Point Person",
     "Mono/White",
     "Staging",
     "Detector",
     "Primary CHESS Support",
     "Secondary CHESS Support",
+    "Sample Status",
     "BTR Name",
     "Program Sponsor",
   ],
