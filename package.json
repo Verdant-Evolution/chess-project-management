@@ -5,13 +5,18 @@
   "type": "module",
   "scripts": {
     "test": "node --test src/data.test.js",
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 127.0.0.1",
+    "db:up": "node scripts/local-db.mjs",
+    "start": "node server/start.js",
+    "test:db": "node --env-file=.env.development.local --test server/database.test.js"
   },
   "dependencies": {
+    "mongodb": "^7.10.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sirv": "^3.0.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.0",

@@ -43,7 +43,6 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
   const [isDesktop, setIsDesktop] = useState(
     () => window.matchMedia("(min-width: 1001px)").matches,
   );
-  const [headerActions, setHeaderActions] = useState(null);
   const Panel = isDesktop ? "aside" : "dialog";
   const [isAdding, setIsAdding] = useState(false);
   const addButtonRef = useRef(null);
@@ -88,7 +87,6 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
   }
 
   useEffect(() => {
-    setHeaderActions(document.getElementById("project-team-actions"));
     document.body.classList.add("project-team-layout");
     const media = window.matchMedia("(min-width: 1001px)");
     function updateLayout(event) {
@@ -258,11 +256,10 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
 
   return (
     <>
-      {headerActions &&
-        createPortal(
+      {!isDesktop && (
           <button
             type="button"
-            className="team-mobile-trigger icon-button"
+            className="team-mobile-trigger button secondary"
             aria-label="Open project team and contacts"
             ref={triggerRef}
             aria-haspopup="dialog"
@@ -271,10 +268,9 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
             title="Project team and contacts"
             onClick={openSidebar}
           >
-            {icon}
-          </button>,
-          headerActions,
-        )}
+            {icon} Team
+          </button>
+      )}
       {createPortal(
         <Panel
           ref={sidebarRef}

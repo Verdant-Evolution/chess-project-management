@@ -1,0 +1,35 @@
+name: chess-portal-local
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27028:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Run npm run db:up}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Missing local application password}
+      MONGO_REPLICA_KEY: ${MONGO_REPLICA_KEY:?Missing replica set key}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        umask 077
+        install -d -m 0700 -o mongodb -g mongodb /run/portal-mongo
+        echo "$$MONGO_REPLICA_KEY" > /run/portal-mongo/replica.key
+        chown mongodb:mongodb /run/portal-mongo/replica.key
+        exec docker-entrypoint.sh mongod --replSet portal --keyFile /run/portal-mongo/replica.key --bind_ip_all
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--file", "/opt/portal/ready.js"]
+      start_period: 25s
+      interval: 10s
+      timeout: 8s
+      retries: 15
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+      - ./scripts/mongo-user.js:/docker-entrypoint-initdb.d/portal.js:ro
+      - ./scripts/mongo-ready.js:/opt/portal/ready.js:ro
+volumes:
+  mongo-data:
+  mongo-config:

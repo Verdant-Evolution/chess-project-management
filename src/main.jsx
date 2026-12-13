@@ -1,12 +1,12 @@
+import CycleManagement from "./CycleManagement.jsx";
 import HeaderNavigation from "./HeaderNavigation.jsx";
 import PortalSettings from "./PortalSettings.jsx";
-import { usePortalList, supportList, detectorList } from "./portalLists.js";
+import WorkspaceGate from "./WorkspaceGate.jsx";
+import { setGroup } from "./workspaceClient.js";
 import CyclePlanner from "./CyclePlanner.jsx";
-import { useCycles } from "./plannerData.js";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  STORAGE_KEY,
   SITE_TITLE,
   scientists,
   currentUser,
@@ -19,7 +19,6 @@ import {
   milestones,
   beamtimeMilestones,
   requirements,
-  loadProjects,
   today,
   formatDate,
 } from "./data";
@@ -386,8 +385,8 @@ function Dashboard({ projects, onNew, onDelete }) {
           </div>
         </div>
         <div className="profile-meta">
-          <span>ACTIVE SINCE</span>
-          <strong>2019 - Present</strong>
+          <span>Active since</span>
+          <strong>2019</strong>
         </div>
         <div className="profile-meta">
           <span>CLASSE ID</span>
@@ -407,18 +406,56 @@ function Dashboard({ projects, onNew, onDelete }) {
             </h2>
             <span className="count">{projects.length}</span>
           </div>
-          <div className="project-list-actions">
-            <button
-              className="button primary new-project"
-              aria-label="New Project"
-              title="New Project"
-              onClick={onNew}
-            >
-              <Icon name="plus" size={15} />
-              <span>
-                New<span className="new-project-noun"> Project</span>
-              </span>
-            </button>
+          <button
+            className="button secondary new-project"
+            aria-label="New Project"
+            title="New Project"
+            onClick={onNew}
+          >
+            <Icon name="plus" size={15} />
+            <span>New Project</span>
+          </button>
+          <div className="project-list-tools">
+            <label className="search-field">
+              <Icon name="search" size={17} />
+              <input
+                aria-label="Search projects"
+                title="Search by project title, number, scientist, or external contact"
+                placeholder="Search projects…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <label className="project-mobile-sort" data-sorted={sort.field ? true : undefined}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M2 4h12M2 8h8M2 12h4" />
+              </svg>
+              <span>Sort</span>
+              <select
+                aria-label="Sort projects"
+                value={sort.field ? `${sort.field}:${sort.direction}` : "default"}
+                onChange={(event) => {
+                  const [field, direction] = event.target.value.split(":");
+                  setSort(
+                    field === "default"
+                      ? { field: null, direction: "ascending" }
+                      : { field, direction },
+                  );
+                }}
+              >
+                <option value="default">Default order</option>
+                {projectSortColumns.flatMap((column) =>
+                  ["ascending", "descending"].map((direction) => (
+                    <option
+                      key={`${column.field}:${direction}`}
+                      value={`${column.field}:${direction}`}
+                    >
+                      {column[direction]}
+                    </option>
+                  )),
+                )}
+              </select>
+            </label>
             <label className="toggle-label">
               <input
                 type="checkbox"
@@ -430,16 +467,6 @@ function Dashboard({ projects, onNew, onDelete }) {
               <span>Hide inactive</span>
             </label>
           </div>
-          <label className="search-field">
-            <Icon name="search" size={17} />
-            <input
-              aria-label="Search projects"
-              title="Search by project title, number, scientist, or external contact"
-              placeholder="Search projects…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
         </div>
         <div className="table-scroll project-table">
           <table>
@@ -515,33 +542,6 @@ function Dashboard({ projects, onNew, onDelete }) {
             </tbody>
           </table>
         </div>
-        <label className="project-mobile-sort">
-          <span>Sort by</span>
-          <select
-            aria-label="Sort projects"
-            value={sort.field ? `${sort.field}:${sort.direction}` : "default"}
-            onChange={(event) => {
-              const [field, direction] = event.target.value.split(":");
-              setSort(
-                field === "default"
-                  ? { field: null, direction: "ascending" }
-                  : { field, direction },
-              );
-            }}
-          >
-            <option value="default">Default order</option>
-            {projectSortColumns.flatMap((column) =>
-              ["ascending", "descending"].map((direction) => (
-                <option
-                  key={`${column.field}:${direction}`}
-                  value={`${column.field}:${direction}`}
-                >
-                  {column[direction]}
-                </option>
-              )),
-            )}
-          </select>
-        </label>
         <ul className="project-cards" aria-label="Projects">
           {visible.map((p) => (
             <li key={p.id}>
@@ -741,11 +741,6 @@ function ProjectDetail({ project, onUpdate }) {
   }
   return (
     <>
-      <ProjectTeam
-        project={p}
-        onUpdate={onUpdate}
-        icon={<Icon name="team" size={20} />}
-      />
       <a className="back-link" href="#/">
         <Icon name="back" size={15} />
         Back to projects
@@ -783,7 +778,14 @@ function ProjectDetail({ project, onUpdate }) {
             Updated {formatDate(p.updated)}
           </span>
         </div>
-        <h1>{p.name}</h1>
+        <div className="project-title-row">
+          <h1>{p.name}</h1>
+          <ProjectTeam
+            project={p}
+            onUpdate={onUpdate}
+            icon={<Icon name="team" size={20} />}
+          />
+        </div>
       </div>
       <div className="data-statement">
         <Icon name="shield" size={22} />
@@ -1051,7 +1053,7 @@ function ProjectDetail({ project, onUpdate }) {
   );
 }
 
-function App() {
+function App({ workspace, importFile, canManageSupport }) {
   const [theme, setTheme] = useState(
     () => document.documentElement.dataset.theme || "dark",
   );
@@ -1066,20 +1068,31 @@ function App() {
       /* Keep theme usable when storage is unavailable. */
     }
   }, [theme]);
-  const support = usePortalList(supportList);
-  const detectors = usePortalList(detectorList);
+  const { projects, cycles } = workspace;
+  const setProjects = (update) => setGroup("projects", update);
+  const setCycles = (update) => setGroup("cycles", update);
+  const support = {
+    items: workspace.support,
+    canManageSupport,
+    updateItems: (update) => setGroup("support", update),
+  };
+  const detectors = {
+    items: workspace.detectors,
+    updateItems: (update) => setGroup("detectors", update),
+  };
   const admin = currentUser.id === "kelly-nygren";
-  const [cycles, setCycles, cycleStorageError] = useCycles();
-  const [projects, setProjects] = useState(loadProjects);
   const [route, setRoute] = useState(window.location.hash);
-  const [storageError, setStorageError] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const dialogRef = useRef(null);
   const mainRef = useRef(null);
   const headerRef = useRef(null);
+  const [compactTitle, setCompactTitle] = useState(false);
   useLayoutEffect(() => {
     const header = headerRef.current;
+    const titleLink = header.querySelector(".app-title-link");
+    const measure = titleLink.querySelector(".title-measure");
     const updateHeight = () => {
+      setCompactTitle(measure.offsetWidth > titleLink.clientWidth);
       document.documentElement.style.setProperty(
         "--site-header-height",
         `${header.getBoundingClientRect().height}px`,
@@ -1088,6 +1101,8 @@ function App() {
     updateHeight();
     const observer = new ResizeObserver(updateHeight);
     observer.observe(header);
+    observer.observe(titleLink);
+    observer.observe(measure);
     return () => observer.disconnect();
   }, []);
   const projectId = /^#\/projects\/(\d+)$/.exec(route)?.[1];
@@ -1103,14 +1118,6 @@ function App() {
     window.addEventListener("hashchange", listener);
     return () => window.removeEventListener("hashchange", listener);
   }, []);
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
-  }, [projects]);
   useEffect(() => {
     document.title = SITE_TITLE;
   }, []);
@@ -1242,11 +1249,11 @@ function App() {
       </a>
       <header ref={headerRef} className="site-header">
         <a href="#/" className="app-title-link">
-          <HeaderTitle className="app-title">{SITE_TITLE}</HeaderTitle>
+          <HeaderTitle className="app-title">{compactTitle ? "MSN-C Dashboard" : SITE_TITLE}</HeaderTitle>
+          <span className="app-title title-measure" aria-hidden="true">{SITE_TITLE}</span>
         </a>
         <div className="header-right">
           <HeaderNavigation route={route} />
-          <div id="project-team-actions" />
           <button
             type="button"
             className="header-avatar"
@@ -1290,8 +1297,11 @@ function App() {
             onNew={openNewProject}
             onDelete={deleteProject}
           />
+        ) : route === "#/cycles" ? (
+          <CycleManagement {...{ cycles, setCycles, updateCycleReferences, admin }} />
         ) : route === "#/settings" ? (
           <PortalSettings
+            importFile={importFile}
             support={support}
             detectors={detectors}
             admin={admin}
@@ -1317,20 +1327,11 @@ function App() {
           <div className="empty-state">
             <Icon name="folder" size={32} />
             <h1>Project not found</h1>
-            <p>This project is not available in this browser.</p>
+            <p>This project is not available in this dashboard.</p>
             <a className="button primary" href="#/">
               Back to projects
             </a>
           </div>
-        )}
-        {(storageError ||
-          cycleStorageError ||
-          support.storageError ||
-          detectors.storageError) && (
-          <p role="alert" className="storage-warning">
-            Browser storage is unavailable. Changes will last until you close or
-            refresh this page.
-          </p>
         )}
       </main>
       <footer className="site-footer">
@@ -1352,4 +1353,10 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <WorkspaceGate>
+    {(workspace, importFile, canManageSupport) => (
+      <App workspace={workspace} importFile={importFile} canManageSupport={canManageSupport} />
+    )}
+  </WorkspaceGate>,
+);

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useSyncExternalStore } from "react";
 
 const destinations = [
-  ["#/", "Project list"],
-  ["#/planner", "Beamtime Cycle Planner"],
-  ["#/planner/schedule", "Schedule Planner"],
-  ["#/settings", "Laboratory settings"],
+  ["#/", "Projects"],
+  ["#/planner", "Beamtimes"],
+  ["#/planner/schedule", "Schedules"],
+  ["#/cycles", "Cycles"],
+  ["#/settings", "Settings"],
 ];
 const compactHeader = window.matchMedia("(max-width: 850px)");
 function subscribe(listener) {

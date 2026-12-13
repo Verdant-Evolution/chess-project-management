@@ -1,5 +1,5 @@
 export const STORAGE_KEY = "cornell-chess-projects-v2";
-const LEGACY_STORAGE_KEY = "cornell-chess-projects-v1";
+export const LEGACY_STORAGE_KEY = "cornell-chess-projects-v1";
 
 export const SITE_TITLE = "Materials Solutions Network @ CHESS Dashboard";
 
@@ -220,148 +220,144 @@ export const initialProjects = [
   isNew: false,
 }));
 
-export function loadProjects() {
-  try {
-    const current = localStorage.getItem(STORAGE_KEY);
-    const saved = JSON.parse(
-      current ?? localStorage.getItem(LEGACY_STORAGE_KEY),
-    );
-    if (
-      Array.isArray(saved) &&
-      saved.every(
-        (p) =>
-          Number.isSafeInteger(p.id) &&
-          typeof p.name === "string" &&
-          typeof p.active === "boolean" &&
-          Number.isInteger(p.stage) &&
-          p.stage >= -1 &&
-          p.stage < milestones.length &&
-          typeof p.updated === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(p.updated) &&
-          Array.isArray(p.requirements) &&
-          p.requirements.length === 3 &&
-          p.requirements.every((v) => typeof v === "boolean"),
-      )
+export function loadProjects(storage = localStorage) {
+  const current = storage.getItem(STORAGE_KEY);
+  const raw = current ?? storage.getItem(LEGACY_STORAGE_KEY);
+  if (raw === null) return initialProjects;
+  const saved = JSON.parse(raw);
+  if (
+    Array.isArray(saved) &&
+    saved.every(
+      (p) =>
+        Number.isSafeInteger(p.id) &&
+        typeof p.name === "string" &&
+        typeof p.active === "boolean" &&
+        Number.isInteger(p.stage) &&
+        p.stage >= -1 &&
+        p.stage < milestones.length &&
+        typeof p.updated === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(p.updated) &&
+        Array.isArray(p.requirements) &&
+        p.requirements.length === 3 &&
+        p.requirements.every((v) => typeof v === "boolean"),
     )
-      return saved.map((project) => {
-        const savedStage =
-          current === null
-            ? -1
-            : project.stage >= 1 &&
-                (project.feasibility === false || !project.defense)
-              ? 0
-              : project.stage;
-        const legacyWorkflow = project.workflowVersion !== 3;
-        const savedAnalysisComplete =
-          typeof project.primaryAnalysisComplete === "boolean"
-            ? project.primaryAnalysisComplete
-            : savedStage >= 7;
-        const primaryAnalysisComplete =
-          savedAnalysisComplete && savedStage >= (legacyWorkflow ? 5 : 6);
-        // Completed legacy analysis implies that its Intermediate Data was available.
-        const stage = primaryAnalysisComplete
-          ? Math.max(savedStage, 7)
-          : savedStage >= 7
-            ? 6
-            : savedStage;
-        const ids = new Set();
-        const teamIds = new Set();
-        const teamMembers = (
-          Array.isArray(project.teamMembers) ? project.teamMembers : []
-        )
-          .filter((member) => {
-            if (
-              !member ||
-              typeof member.id !== "string" ||
-              !member.id ||
-              teamIds.has(member.id) ||
-              typeof member.fullName !== "string" ||
-              !member.fullName.trim()
-            )
-              return false;
-            teamIds.add(member.id);
-            return true;
-          })
-          .map((member) => ({
-            id: member.id,
-            fullName: member.fullName.trim(),
-            company:
-              typeof member.company === "string" ? member.company.trim() : "",
-          }));
-        const beamtimes = (
-          Array.isArray(project.beamtimes) ? project.beamtimes : []
-        )
-          .filter((beamtime) => {
-            if (
-              !beamtime ||
-              typeof beamtime.id !== "string" ||
-              !beamtime.id ||
-              ids.has(beamtime.id)
-            )
-              return false;
-            ids.add(beamtime.id);
-            return true;
-          })
-          .map((beamtime) => {
-            let beamtimeStage =
-              stage < 2 || !Number.isInteger(beamtime.stage)
-                ? -1
-                : Math.min(
-                    Math.max(-1, beamtime.stage),
-                    legacyWorkflow ? 3 : 4,
-                  );
-            if (legacyWorkflow && beamtimeStage === 3) beamtimeStage = 4;
-            else if (legacyWorkflow && beamtimeStage === 2 && savedStage >= 6)
-              beamtimeStage = 3;
-            return {
-              id: beamtime.id,
-              cycle: typeof beamtime.cycle === "string" ? beamtime.cycle : "",
-              btr: typeof beamtime.btr === "string" ? beamtime.btr : "",
-              stage: beamtimeStage,
-            };
-          });
-        return {
-          ...project,
-          workflowVersion: 3,
-          teamMembers,
-          primaryAnalysisComplete,
-          stage:
-            stage === 8 && beamtimes.some((beamtime) => beamtime.stage < 4)
-              ? 7
-              : stage,
-          beamtimes,
-          mainBeamtime: {
-            cycle:
-              typeof project.mainBeamtime?.cycle === "string"
-                ? project.mainBeamtime.cycle
-                : "",
-            btr:
-              typeof project.mainBeamtime?.btr === "string"
-                ? project.mainBeamtime.btr
-                : "",
-          },
-          feasibility:
-            typeof project.feasibility === "boolean"
-              ? project.feasibility
-              : current !== null && project.stage >= 1,
-          defense: !!project.defense,
-          primaryScientist: scientists.some(
-            (scientist) => scientist.id === project.primaryScientist,
+  )
+    return saved.map((project) => {
+      const savedStage =
+        current === null
+          ? -1
+          : project.stage >= 1 &&
+              (project.feasibility === false || !project.defense)
+            ? 0
+            : project.stage;
+      const legacyWorkflow = project.workflowVersion !== 3;
+      const savedAnalysisComplete =
+        typeof project.primaryAnalysisComplete === "boolean"
+          ? project.primaryAnalysisComplete
+          : savedStage >= 7;
+      const primaryAnalysisComplete =
+        savedAnalysisComplete && savedStage >= (legacyWorkflow ? 5 : 6);
+      // Completed legacy analysis implies that its Intermediate Data was available.
+      const stage = primaryAnalysisComplete
+        ? Math.max(savedStage, 7)
+        : savedStage >= 7
+          ? 6
+          : savedStage;
+      const ids = new Set();
+      const teamIds = new Set();
+      const teamMembers = (
+        Array.isArray(project.teamMembers) ? project.teamMembers : []
+      )
+        .filter((member) => {
+          if (
+            !member ||
+            typeof member.id !== "string" ||
+            !member.id ||
+            teamIds.has(member.id) ||
+            typeof member.fullName !== "string" ||
+            !member.fullName.trim()
           )
-            ? project.primaryScientist
-            : currentUser.id,
-          externalContact:
-            typeof project.externalContact === "string"
-              ? project.externalContact
-              : project.isNew
-                ? ""
-                : "Ricardo Perez",
-        };
-      });
-  } catch {
-    /* Start with example projects if browser storage is unavailable. */
-  }
-  return initialProjects;
+            return false;
+          teamIds.add(member.id);
+          return true;
+        })
+        .map((member) => ({
+          id: member.id,
+          fullName: member.fullName.trim(),
+          company:
+            typeof member.company === "string" ? member.company.trim() : "",
+        }));
+      const beamtimes = (
+        Array.isArray(project.beamtimes) ? project.beamtimes : []
+      )
+        .filter((beamtime) => {
+          if (
+            !beamtime ||
+            typeof beamtime.id !== "string" ||
+            !beamtime.id ||
+            ids.has(beamtime.id)
+          )
+            return false;
+          ids.add(beamtime.id);
+          return true;
+        })
+        .map((beamtime) => {
+          let beamtimeStage =
+            stage < 2 || !Number.isInteger(beamtime.stage)
+              ? -1
+              : Math.min(
+                  Math.max(-1, beamtime.stage),
+                  legacyWorkflow ? 3 : 4,
+                );
+          if (legacyWorkflow && beamtimeStage === 3) beamtimeStage = 4;
+          else if (legacyWorkflow && beamtimeStage === 2 && savedStage >= 6)
+            beamtimeStage = 3;
+          return {
+            id: beamtime.id,
+            cycle: typeof beamtime.cycle === "string" ? beamtime.cycle : "",
+            btr: typeof beamtime.btr === "string" ? beamtime.btr : "",
+            stage: beamtimeStage,
+          };
+        });
+      return {
+        ...project,
+        workflowVersion: 3,
+        teamMembers,
+        primaryAnalysisComplete,
+        stage:
+          stage === 8 && beamtimes.some((beamtime) => beamtime.stage < 4)
+            ? 7
+            : stage,
+        beamtimes,
+        mainBeamtime: {
+          cycle:
+            typeof project.mainBeamtime?.cycle === "string"
+              ? project.mainBeamtime.cycle
+              : "",
+          btr:
+            typeof project.mainBeamtime?.btr === "string"
+              ? project.mainBeamtime.btr
+              : "",
+        },
+        feasibility:
+          typeof project.feasibility === "boolean"
+            ? project.feasibility
+            : current !== null && project.stage >= 1,
+        defense: !!project.defense,
+        primaryScientist: scientists.some(
+          (scientist) => scientist.id === project.primaryScientist,
+        )
+          ? project.primaryScientist
+          : currentUser.id,
+        externalContact:
+          typeof project.externalContact === "string"
+            ? project.externalContact
+            : project.isNew
+              ? ""
+              : "Ricardo Perez",
+      };
+    });
+  throw new Error("Invalid saved projects");
 }
 
 export function today() {

@@ -1,6 +1,3 @@
-import { useEffect, useState } from "react";
-
-const storageKey = "cornell-chess-cycle-planner-v1";
 export const priorities = ["Unassigned", "High", "Medium", "Low"];
 export const beams = {
   ID1A3: [
@@ -81,7 +78,7 @@ export function cycleWeeks({ start, firstWeek, weekCount, machineWeeks }) {
       ? String(++run)
       : index === 0
         ? "Alignment"
-        : "Machine Studies (No X-rays)";
+        : "Down week (No X-rays)";
     return {
       index,
       label,
@@ -93,38 +90,28 @@ export function cycleWeeks({ start, firstWeek, weekCount, machineWeeks }) {
   });
 }
 
-export function useCycles() {
-  const [cycles, setCycles] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (
-        Array.isArray(saved) &&
-        saved.every((c) => c?.schedules?.some((s) => s.id === c.current))
-      )
-        return saved.map((c) => ({
-          exampleAlignment: c.name === "2026-3",
-          ...c,
-          ...(c.start && c.weekCount == null ? originalCalendar(c.start) : {}),
-        }));
-    } catch {
-      /* Start with the example cycle if storage is unavailable. */
-    }
-    return [
-      newCycle("2026-3", {
-        ...originalCalendar("2026-09-16"),
-        exampleAlignment: true,
-      }),
-      newCycle("2027-1"),
-    ];
-  });
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(cycles));
-      setError(false);
-    } catch {
-      setError(true);
-    }
-  }, [cycles]);
-  return [cycles, setCycles, error];
+export function normalizeCycles(saved) {
+  if (
+    !Array.isArray(saved) ||
+    !saved.every((c) => c?.schedules?.some((s) => s.id === c.current))
+  ) {
+    throw new Error("Invalid saved cycles");
+  }
+  return saved.map((cycle) => ({
+    exampleAlignment: cycle.name === "2026-3",
+    ...cycle,
+    ...(cycle.start && cycle.weekCount == null
+      ? originalCalendar(cycle.start)
+      : {}),
+  }));
+}
+
+export function exampleCycles() {
+  return [
+    newCycle("2026-3", {
+      ...originalCalendar("2026-09-16"),
+      exampleAlignment: true,
+    }),
+    newCycle("2027-1"),
+  ];
 }

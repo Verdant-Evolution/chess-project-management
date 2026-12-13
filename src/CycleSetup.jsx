@@ -133,12 +133,12 @@ export default function CycleSetup({ cycle, cycles, onSave, onClose }) {
           />
         </label>
         <p id="cycle-week-help">
-          Count from the first week, including machine studies. Alignment is
+          Count from the first week, including down weeks. Alignment is
           listed separately.
         </p>
         {weeks.length > 0 && (
           <fieldset className="machine-weeks">
-            <legend>Machine studies (optional)</legend>
+            <legend>Down weeks (optional)</legend>
             <p>Select any weeks when beamtime is unavailable.</p>
             <div>
               {weeks.map((week) => (

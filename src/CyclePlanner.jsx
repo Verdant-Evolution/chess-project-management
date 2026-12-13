@@ -580,14 +580,30 @@ function Schedule({
   openEditor,
   updateCycleReferences,
 }) {
-  const supportChoices = { items: support.items, idField: supportList.idField };
+  function addSupport(name) {
+    const matches = support.items.filter(item => item.name.toLowerCase() === name.toLowerCase());
+    const active = matches.find(item => !item.retired);
+    if (active) return active;
+    const retired = matches[0];
+    const member = { id: retired?.id ?? crypto.randomUUID(), name };
+    support.updateItems(retired
+      ? support.items.map(item => item.id === retired.id ? member : item)
+      : [...support.items, member]);
+    return member;
+  }
+  const supportChoices = {
+    items: support.items, idField: supportList.idField,
+    onAdd: support.canManageSupport ? addSupport : undefined,
+  };
   const choices = {
     "Primary CHESS Support": supportChoices,
     "Secondary CHESS Support": supportChoices,
     Detector: { items: detectors.items, idField: detectorList.idField },
   };
   const [beam, setBeam] = useState("ID1A3");
-  const [cycleName, setCycleName] = useState(cycles[0]?.name ?? "");
+  const [selectedCycle, setCycleName] = useState(cycles[0]?.name ?? "");
+  const cycle = cycles.find((c) => c.name === selectedCycle) ?? cycles[0];
+  const cycleName = cycle?.name ?? "";
   const [tab, setTab] = useState("");
   const [picked, select] = useState(null);
   const selection =
@@ -610,7 +626,6 @@ function Schedule({
     if (text)
       messageTimer.current = window.setTimeout(() => setMessage(""), 5000);
   }
-  const cycle = cycles.find((c) => c.name === cycleName);
   const cycleDialog = formMode && (
     <CycleSetup
       cycle={formMode === "edit" ? cycle : undefined}

@@ -1,0 +1,17 @@
+services:
+  portal:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-3100}:3000"
+    environment:
+      KELLY_PROXY_USER: ${KELLY_PROXY_USER:-}
+      MONGODB_URI: ${MONGODB_URI:?Set the database URI for this deployment environment}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true

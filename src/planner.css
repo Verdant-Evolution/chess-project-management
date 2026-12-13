@@ -107,7 +107,8 @@
   margin-left: 8px;
 }
 .cycle-planner select,
-.cycle-planner input {
+.cycle-planner input,
+.cycle-form > label input {
   max-width: 100%;
   min-width: 0;
   border-radius: 8px;
@@ -140,6 +141,15 @@
 .scenario-tabs .add-scenario {
   border-style: dashed;
   background: transparent;
+}
+.cycle-tags .add-tag {
+  display: inline-flex;
+  align-items: center;
+  align-content: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  --chevron-inset: 8px;
+  --chevron-size: 12px;
 }
 .scenario-tabs {
   margin-bottom: 18px;
@@ -708,7 +718,8 @@ button.place-project {
     min-height: 44px;
   }
   .cycle-planner select,
-  .cycle-planner input {
+  .cycle-planner input,
+  .cycle-form > label input {
     font-size: 16px;
   }
   .cycle-tags button {
@@ -810,7 +821,16 @@ button.place-project {
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
+.support-staff-dialog:modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(25rem, calc(100% - 2rem));
+  text-align: start;
+}
 .project-dialog.cycle-dialog {
+  inset: 0;
+  margin: auto;
   width: 560px;
 }
 .cycle-form {
@@ -826,6 +846,7 @@ button.place-project {
   margin: 0;
 }
 .cycle-form > label input {
+  min-height: var(--control-height);
   width: 100%;
 }
 .cycle-dialog .cycle-form h2 {
@@ -989,4 +1010,74 @@ select.priority-select {
 .booking-sample-status small {
   overflow-wrap: anywhere;
   color: var(--muted);
+}
+
+.cycle-management {
+  max-width: 50rem;
+  margin-inline: auto;
+}
+.cycle-management .section-toolbar {
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.cycle-directory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.cycle-directory li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr) auto;
+  grid-template-areas: "name calendar actions";
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.cycle-directory li + li {
+  border-top: 1px solid var(--border);
+}
+.cycle-directory h2 {
+  grid-area: name;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.cycle-calendar-summary {
+  grid-area: calendar;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+dl.cycle-calendar-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr .7fr;
+  gap: 10px;
+}
+.cycle-calendar-summary dt {
+  font-size: 12px;
+}
+.cycle-calendar-summary dd {
+  margin: 3px 0 0;
+  color: var(--text);
+}
+.cycle-row-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 8px;
+}
+.cycle-row-actions .button {
+  padding-inline: 12px;
+}
+.cycle-delete {
+  color: var(--danger);
+}
+@media (max-width: 720px) {
+  .cycle-directory li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name actions" "calendar calendar";
+    gap: 12px;
+    padding: 14px;
+  }
 }
