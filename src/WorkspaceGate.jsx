@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { loadProjects, STORAGE_KEY, LEGACY_STORAGE_KEY } from "./data.js";
-import { normalizeCycles } from "./plannerData.js";
+import { STORAGE_KEY } from "./data.js";
+import { pagesMode, readLegacyRecords } from "./browserWorkspace.js";
 import { supportList, detectorList } from "./portalLists.js";
 import { groups, recordKey } from "./workspace.js";
 import {
@@ -13,35 +13,6 @@ import {
 } from "./workspaceClient.js";
 
 const dismissed = "chess-portal-browser-import-v1";
-function readLegacyRecords(storage) {
-  const copy = {};
-  if (
-    storage.getItem(STORAGE_KEY) !== null ||
-    storage.getItem(LEGACY_STORAGE_KEY) !== null
-  )
-    copy.projects = loadProjects(storage);
-  for (const [group, key] of [
-    ["cycles", "cornell-chess-cycle-planner-v1"],
-    ["support", supportList.key],
-    ["detectors", detectorList.key],
-  ]) {
-    const raw = storage.getItem(key);
-    if (raw === null) continue;
-    const rows = JSON.parse(raw);
-    if (
-      !Array.isArray(rows) ||
-      !rows.every(
-        (row) =>
-          row &&
-          typeof row.name === "string" &&
-          (group === "cycles" || typeof row.id === "string"),
-      )
-    )
-      throw new Error("Invalid records");
-    copy[group] = group === "cycles" ? normalizeCycles(rows) : rows;
-  }
-  return Object.keys(copy).length ? { copy } : null;
-}
 function readBrowserCopy() {
   try {
     return localStorage.getItem(dismissed)
@@ -82,7 +53,7 @@ function BrowserImport({ legacy, view, finish }) {
           copy is still available.
         </p>
         <button className="button secondary" onClick={finish}>
-          Use database
+          {pagesMode ? "Keep current data" : "Use database"}
         </button>
       </section>
     );
@@ -118,8 +89,8 @@ function BrowserImport({ legacy, view, finish }) {
       </p>
       <p>
         {view.pristine
-          ? "Use these saved records to initialize the shared dashboard."
-          : "Import missing records into the shared dashboard."}{" "}
+          ? "Use these saved records to initialize the dashboard."
+          : "Import missing records into the dashboard."}{" "}
         The original copy will be retained.
       </p>
       {!!overlapping && (
@@ -129,7 +100,7 @@ function BrowserImport({ legacy, view, finish }) {
             checked={replace}
             onChange={(e) => setReplace(e.target.checked)}
           />{" "}
-          Replace {overlapping} differing database records with their browser
+          Replace {overlapping} differing dashboard records with their browser
           copies
         </label>
       )}
@@ -149,7 +120,7 @@ function BrowserImport({ legacy, view, finish }) {
           disabled={importing}
           onClick={finish}
         >
-          Use database
+          {pagesMode ? "Keep current data" : "Use database"}
         </button>
       </div>
     </section>
@@ -158,7 +129,7 @@ function BrowserImport({ legacy, view, finish }) {
 
 export default function WorkspaceGate({ children }) {
   const view = useSyncExternalStore(subscribe, snapshot);
-  const [legacy, setLegacy] = useState(readBrowserCopy);
+  const [legacy, setLegacy] = useState(() => pagesMode ? null : readBrowserCopy());
   async function importFile(file) {
     if (hasEdits())
       throw new Error("Wait for your edits to save before importing.");
@@ -205,7 +176,7 @@ export default function WorkspaceGate({ children }) {
             {view.status === "conflict"
               ? "Another session changed the dashboard. Download your unsaved edits before reloading."
               : view.status === "load-error"
-                ? "Could not load the shared dashboard."
+                ? "Could not load the dashboard."
                 : "Changes have not been saved. " + (view.message ?? "")}
           </p>
           {view.status !== "conflict" && (

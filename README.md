@@ -1,6 +1,8 @@
 # CHESS project management dashboard
 
-The React dashboard reads and writes through the same-origin `/chess-project-management/api/workspace` endpoint. The Node server connects to MongoDB. Projects, cycles (including schedules and bookings), support staff, and detectors live in four collections. A transaction saves linked edits together and checks the workspace revision. Other open sessions refresh on focus and every 15 seconds. Appearance is a per-device preference.
+On GitHub Pages, the dashboard saves in the current browser profile and loads existing Pages records on first use. Each push to master or main publishes the static build (`npm run build:pages`).
+
+For localhost and private deployments, the React dashboard reads and writes through the same-origin `/chess-project-management/api/workspace` endpoint. The Node server connects to MongoDB. Projects, cycles (including schedules and bookings), support staff, and detectors live in four collections. A transaction saves linked edits together and checks the workspace revision. Other open sessions refresh on focus and every 15 seconds. Appearance is a per-device preference.
 
 ## Run locally
 
@@ -25,7 +27,7 @@ On the first visit from a browser with saved dashboard records, choose **Import 
 Browser storage belongs to its original origin and browser profile. For a move from GitHub Pages or another hostname, open the old dashboard in that profile and run this in its browser console to download its dashboard records:
 
 ```js
-const keys = ["cornell-chess-projects-v2", "cornell-chess-projects-v1", "cornell-chess-cycle-planner-v1", "cornell-chess-support-roster-v1", "cornell-chess-detectors-v1"];
+const keys = ["cornell-chess-pages-workspace-v1", "cornell-chess-projects-v2", "cornell-chess-projects-v1", "cornell-chess-cycle-planner-v1", "cornell-chess-support-roster-v1", "cornell-chess-detectors-v1"];
 const records = Object.fromEntries(keys.filter(k => localStorage.getItem(k) !== null).map(k => [k, localStorage.getItem(k)]));
 const link = document.createElement("a");
 link.href = URL.createObjectURL(new Blob([JSON.stringify(records)], {type: "application/json"}));
@@ -43,7 +45,7 @@ On the new dashboard, open **Laboratory settings → Import a previous browser�
 | Staging | Push to `staging` | GitHub environment `staging`, secret `MONGODB_URI` |
 | Production | Push to `master` or `main` | GitHub environment `production`, secret `MONGODB_URI` |
 
-The workflow tests and builds the app on GitHub-hosted runners. Once private deployments are enabled, a dedicated self-hosted runner on the target application host builds and starts the web and API container via `compose.deploy.yaml`. The same frontend build uses a relative API URL in every environment. The environment secret is supplied only to the running server. The deployment workflow replaces the static Pages workflow. An existing Pages site can remain available for exporting legacy records.
+The workflow tests and builds the app on GitHub-hosted runners. Once private deployments are enabled, a dedicated self-hosted runner on the target application host builds and starts the web and API container via `compose.deploy.yaml`. The same frontend build uses a relative API URL in every environment. The environment secret is supplied only to the running server. The private deployment and static Pages workflows run independently.
 
 1. Provision a MongoDB replica set or sharded cluster reachable from the application host. Grant the application user `readWrite` on its own database. Use separate databases and credentials for staging and production. Configure backups and test restoring them. For a consistent backup across collections, use a replica-set snapshot or pause portal writes while making the backup.
 2. Create the two GitHub environments with deployment branch restrictions. Set each environment’s `MONGODB_URI` to a URI with an explicit database name, such as `mongodb+srv://USER:PASSWORD@CLUSTER/chess_portal?authSource=admin`. Percent-encode credentials. The deployed driver requires TLS. For an internal CA, mount the CA certificate into the app container and set `tlsCAFile` in the URI.

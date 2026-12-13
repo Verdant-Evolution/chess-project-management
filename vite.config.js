@@ -6,6 +6,7 @@ import { openDatabase } from "./server/database.js";
 import { api, basePath } from "./server/http.js";
 
 function localApi(server) {
+  if (server.config.mode === "pages") return;
   const { MONGODB_URI } = parseEnv(
     readFileSync(".env.development.local", "utf8"),
   );

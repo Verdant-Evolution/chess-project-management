@@ -1,3 +1,4 @@
+import { readPagesWorkspace, writePagesWorkspace } from "./browserWorkspace.js";
 import { changesBetween } from "./workspace.js";
 
 const url = import.meta.env.BASE_URL + "api/workspace";
@@ -33,16 +34,19 @@ export function setWorkspace(workspace) {
   // Coalesce synchronous edits, including changes to linked projects and cycles.
   if (!blocked) queueMicrotask(save);
 }
+async function readRemote(revision) {
+  const response = await fetch(url, {
+    headers: revision ? { "If-None-Match": '"' + revision + '"' } : {},
+  });
+  if (!response.ok && response.status !== 304) throw new Error();
+  return response.status === 304 ? null : await response.json();
+}
 export async function refresh() {
   if (reading || running || hasEdits()) return;
   reading = true;
   const revision = view.revision;
   try {
-    const response = await fetch(url, {
-      headers: revision ? { "If-None-Match": '"' + revision + '"' } : {},
-    });
-    if (!response.ok && response.status !== 304) throw new Error();
-    const data = response.status === 304 ? null : await response.json();
+    const data = import.meta.env.MODE === "pages" ? readPagesWorkspace(revision) : await readRemote(revision);
     if (hasEdits() || running || view.revision !== revision) return;
     if (data) {
       saved = data.workspace;
@@ -54,6 +58,23 @@ export async function refresh() {
   } finally {
     reading = false;
   }
+}
+async function writeRemote() {
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pending.body),
+  });
+  if (response.status === 409) return null;
+  if (!response.ok) {
+    // A rejected payload can be corrected. An ambiguous network failure
+    // must retry the original revision in case MongoDB already committed.
+    if (response.status === 422 || response.status === 413) pending = null;
+    const error = await response.json();
+    throw new Error(error.error);
+  }
+  const { revision } = await response.json();
+  return revision;
 }
 export async function save() {
   if (running || view.status === "conflict") return;
@@ -72,23 +93,11 @@ export async function save() {
           body: { base: view.revision, revision: crypto.randomUUID(), changes },
         };
       }
-      const response = await fetch(url, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pending.body),
-      });
-      if (response.status === 409) {
+      const revision = import.meta.env.MODE === "pages" ? await writePagesWorkspace(pending) : await writeRemote();
+      if (!revision) {
         publish({ status: "conflict" });
         return;
       }
-      if (!response.ok) {
-        // A rejected payload can be corrected. An ambiguous network failure
-        // must retry the original revision in case MongoDB already committed.
-        if (response.status === 422 || response.status === 413) pending = null;
-        const error = await response.json();
-        throw new Error(error.error);
-      }
-      const { revision } = await response.json();
       saved = pending.target;
       pending = null;
       publish({ revision, pristine: false });
