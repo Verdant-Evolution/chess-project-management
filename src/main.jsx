@@ -848,15 +848,12 @@ function ProjectDetail({ project, projects, onUpdate }) {
                 <input
                   type="checkbox"
                   checked={p.requirements[index]}
-                  onChange={() =>
-                    updateChecks(
-                      {
-                        requirements: p.requirements.map((value, i) =>
-                          i === index ? !value : value,
-                        ),
-                      },
-                      p.requirements[index] ? requirement : null,
-                    )
+                  onChange={(event) =>
+                    onUpdate({
+                      requirements: p.requirements.map((value, i) =>
+                        i === index ? event.target.checked : value,
+                      ),
+                    })
                   }
                 />
                 <span className="custom-checkbox">
