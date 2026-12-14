@@ -1,0 +1,183 @@
+.select-width {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.select-width > * {
+  grid-area: 1 / 1;
+}
+.select-width-label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  visibility: hidden;
+}
+.select-width-label[data-visible] {
+  visibility: visible;
+}
+.select-width > select {
+  contain: inline-size;
+  inline-size: 100%;
+}
+
+/* Reserve space for the shared chevron even when the operating system draws the menu. */
+:root select:not([multiple]):not([size]),
+:root .booking-field .planner-choice-select {
+  appearance: none;
+  padding-inline-end: var(--select-end-padding);
+  background-image: var(--select-chevron);
+  background-size: var(--chevron-size) var(--chevron-size);
+  background-position: right var(--chevron-inset) center;
+  background-repeat: no-repeat;
+}
+
+/* Row styling is shared by native select menus and the portal's action menus. */
+:root {
+  --select-end-padding: calc(var(--chevron-inset) + var(--chevron-size) + 8px);
+  --dropdown-border: 1px solid var(--line);
+  --dropdown-radius: 5px;
+  --dropdown-max-height: min(28rem, 70dvh);
+}
+.dropdown-menu {
+  min-inline-size: min(13rem, calc(100vw - 16px));
+  max-inline-size: calc(100vw - 16px);
+  max-block-size: var(--dropdown-max-height);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--dropdown-border);
+  border-radius: var(--dropdown-radius);
+  background: var(--dropdown-bg);
+  color: var(--text);
+  box-shadow: var(--menu-shadow);
+}
+select option,
+.dropdown-menu :is(a, button, label > span) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-block-size: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--dropdown-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--control-font);
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+select option + option,
+.dropdown-menu > :is(a, button) + :is(a, button),
+.dropdown-menu label > span {
+  border-block-start: 1px solid var(--border-strong);
+}
+select option:where(:enabled:hover),
+.dropdown-menu :is(a, button, label > span):where(:hover) {
+  background: var(--surface-hover);
+}
+.dropdown-menu button.danger {
+  color: var(--danger);
+}
+select option:checked,
+.dropdown-menu a[aria-current],
+.dropdown-menu input:checked + span {
+  background: var(--action);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.dropdown-menu a[aria-current]::after,
+.dropdown-menu input:checked + span::after {
+  content: "✓" / "";
+  margin-inline-start: auto;
+}
+select option:enabled:focus-visible,
+.dropdown-menu :is(a, button):focus-visible,
+.dropdown-menu input:focus-visible + span {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  @media (forced-colors: none) {
+    :root select:not([multiple]):not([size]),
+    ::picker(select) {
+      appearance: base-select;
+    }
+    :root select:not([multiple]):not([size]) {
+      align-items: center;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      box-sizing: border-box;
+      min-inline-size: min(max(13rem, anchor-size(width)), calc(100vw - 16px));
+      max-inline-size: min(30rem, calc(100vw - 16px));
+      max-block-size: var(--dropdown-max-height);
+      overflow: auto;
+      overscroll-behavior: contain;
+      margin-block: 4px;
+      padding: 0;
+      border: var(--dropdown-border);
+      border-radius: var(--dropdown-radius);
+      background: var(--dropdown-bg);
+      color: var(--text);
+      box-shadow: var(--menu-shadow);
+    }
+    select optgroup {
+      padding: 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    select option:disabled {
+      background: var(--dropdown-bg);
+      color: var(--text-secondary);
+      cursor: default;
+    }
+    select option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: currentColor;
+    }
+    .priority-select option::before,
+    .project-status-field option::before {
+      content: "";
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      background: var(--priority);
+    }
+    .project-status-field option::before {
+      background: var(--status-text);
+    }
+    select option[value=""]:empty::after {
+      content: "Clear selection";
+      color: inherit;
+    }
+  }
+}
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 6px;
+  }
+  :is(.planner-choice-select, .project-priority-control, .project-status-control, .project-mobile-sort, .place-project) select {
+    opacity: 1;
+    color: ButtonText;
+    background: ButtonFace;
+  }
+}

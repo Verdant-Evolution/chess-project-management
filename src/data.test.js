@@ -8,6 +8,7 @@ import {
   canToggleMilestone,
   getClearedProjectChecks,
   loadProjects,
+  withPrimaryScientist,
 } from "./data.js";
 
 function project(changes = {}) {
@@ -37,6 +38,22 @@ function withSavedProject(saved, check) {
     else delete globalThis.localStorage;
   }
 }
+
+test("existing projects gain their primary scientist once and keep former leads on reassignment", () => {
+  withSavedProject(project({ teamMembers: [] }), saved => {
+    assert.deepEqual(saved.teamMembers.map(member => member.fullName), ["Kelly Nygren"]);
+    const reassigned = withPrimaryScientist({ ...saved, primaryScientist: "sven-gustafson" });
+    assert.deepEqual(reassigned.teamMembers.map(member => member.fullName), ["Kelly Nygren", "Sven Gustafson"]);
+    assert.equal(withPrimaryScientist(reassigned), reassigned);
+  });
+});
+
+test("assigning a scientist already on the team preserves the existing member and company", () => {
+  const existing = project({ teamMembers: [{ id: "manual", fullName: "Kelly  NYGREN", company: "CHESS" }] });
+  assert.equal(withPrimaryScientist(existing), existing);
+  const unassigned = project({ primaryScientist: null, teamMembers: [] });
+  assert.equal(withPrimaryScientist(unassigned), unassigned);
+});
 
 test("each beamtime includes Intermediate Data before analysis", () => {
   assert.deepEqual(beamtimeMilestones, [

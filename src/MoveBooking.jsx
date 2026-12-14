@@ -1,16 +1,21 @@
 import React from "react";
 import { beams } from "./plannerData.js";
 
-export default function MoveBooking({ entry, weeks, schedule, place }) {
+export default function MoveBooking({ entry, weeks, schedule, place, rowIndex, rowCount, onReorder }) {
   return (
     <select
       className="move-booking"
       aria-label={"Move project " + entry.projectId}
       value=""
       onChange={(e) => {
+        const item = { projectId: entry.projectId, entryId: entry.id };
+        if (e.target.value === "up" || e.target.value === "down") {
+          onReorder(e.target.value === "up" ? -1 : 1);
+          return;
+        }
         const [target, index] = e.target.value.split("/");
         place(
-          { projectId: entry.projectId, entryId: entry.id },
+          item,
           target,
           Number(index),
         );
@@ -19,6 +24,12 @@ export default function MoveBooking({ entry, weeks, schedule, place }) {
       <option disabled value="">
         Move to…
       </option>
+      {rowCount > 1 && (
+        <optgroup label="Within this week">
+          <option value="up" disabled={rowIndex === 0}>Move up</option>
+          <option value="down" disabled={rowIndex === rowCount - 1}>Move down</option>
+        </optgroup>
+      )}
       {Object.keys(beams).map((target) => (
         <optgroup key={target} label={target}>
           {weeks

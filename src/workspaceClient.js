@@ -1,5 +1,6 @@
 import { readPagesWorkspace, writePagesWorkspace } from "./browserWorkspace.js";
 import { changesBetween } from "./workspace.js";
+import { withPrimaryScientist } from "./data.js";
 
 const url = import.meta.env.BASE_URL + "api/workspace";
 let view = {
@@ -12,6 +13,12 @@ let saved;
 let pending;
 let running = false;
 let reading = false;
+// Workspace updates are immutable, so earlier versions share unchanged records.
+const undoHistory = [];
+const redoHistory = [];
+let recordedThisTurn = false;
+let typingField = null;
+let inputEvent = null;
 const listeners = new Set();
 export const snapshot = () => view;
 export function subscribe(listener) {
@@ -22,13 +29,59 @@ function publish(changes) {
   view = { ...view, ...changes };
   for (const listener of listeners) listener();
 }
-export const hasEdits = () => !!saved && saved !== view.workspace;
+export const hasEdits = () => !!pending || (!!saved && saved !== view.workspace);
+export function isTextEditor(element) {
+  return element?.isContentEditable || element?.matches?.(
+    'textarea, input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=password],[type=number])',
+  );
+}
+// Only coalesce writes caused by typing, even if a field keeps focus during another action.
+export function trackWorkspaceInput(event) {
+  inputEvent = isTextEditor(event.target) ? event.nativeEvent : null;
+}
 export function setGroup(group, update) {
   const current = view.workspace[group];
   const value = typeof update === "function" ? update(current) : update;
   if (current !== value) setWorkspace({ ...view.workspace, [group]: value });
 }
 export function setWorkspace(workspace) {
+  if (workspace === view.workspace) return;
+  redoHistory.length = 0;
+  const field = inputEvent?.eventPhase ? inputEvent.target : null;
+  if (!recordedThisTurn && !(field && field === typingField)) {
+    undoHistory.push(view.workspace);
+    if (undoHistory.length > 100) undoHistory.shift();
+  }
+  if (field && field !== typingField) {
+    field.addEventListener("blur", () => { typingField = null; }, { once: true });
+  }
+  typingField = field;
+  if (!recordedThisTurn) {
+    // A single action can update multiple lists, such as a detector and its booking.
+    recordedThisTurn = true;
+    queueMicrotask(() => { recordedThisTurn = false; });
+  }
+  applyWorkspace(workspace);
+}
+
+function restoreHistory(from, to) {
+  if (view.status === "conflict" || !from.length) return null;
+  to.push(view.workspace);
+  const restored = from.pop();
+  typingField = null;
+  applyWorkspace(restored);
+  return restored;
+}
+
+export function undoWorkspaceEdit() {
+  return restoreHistory(undoHistory, redoHistory);
+}
+
+export function redoWorkspaceEdit() {
+  return restoreHistory(redoHistory, undoHistory);
+}
+
+function applyWorkspace(workspace) {
   const blocked = ["conflict", "save-error"].includes(view.status);
   publish({ workspace, status: blocked ? view.status : "saving" });
   // Coalesce synchronous edits, including changes to linked projects and cycles.
@@ -49,8 +102,12 @@ export async function refresh() {
     const data = import.meta.env.MODE === "pages" ? readPagesWorkspace(revision) : await readRemote(revision);
     if (hasEdits() || running || view.revision !== revision) return;
     if (data) {
-      saved = data.workspace;
-      publish({ ...data, status: "ready" });
+      // A new remote revision is the baseline. Never undo another session's work.
+      undoHistory.length = 0;
+      redoHistory.length = 0;
+      typingField = null;
+      saved = { ...data.workspace, projects: data.workspace.projects.map(withPrimaryScientist) };
+      publish({ ...data, workspace: saved, status: "ready" });
     } else publish({ status: "ready" });
   } catch {
     if (!hasEdits() && view.revision === revision)

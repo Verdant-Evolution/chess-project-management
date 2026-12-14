@@ -130,15 +130,6 @@ function BrowserImport({ legacy, view, finish }) {
 export default function WorkspaceGate({ children }) {
   const view = useSyncExternalStore(subscribe, snapshot);
   const [legacy, setLegacy] = useState(() => pagesMode ? null : readBrowserCopy());
-  async function importFile(file) {
-    if (hasEdits())
-      throw new Error("Wait for your edits to save before importing.");
-    const data = JSON.parse(await file.text());
-    const legacy = readLegacyRecords({ getItem: (key) => data[key] ?? null });
-    if (!legacy)
-      throw new Error("Choose a browser export from the CHESS dashboard.");
-    setLegacy(legacy);
-  }
   useEffect(() => {
     refresh();
     const check = () => {
@@ -211,7 +202,7 @@ export default function WorkspaceGate({ children }) {
       ) : legacy ? (
         <BrowserImport legacy={legacy} view={view} finish={finish} />
       ) : (
-        children(view.workspace, importFile, view.canManageSupport)
+        children(view.workspace, view.canManageSupport)
       )}
     </>
   );

@@ -1,3 +1,4 @@
+import Dialog from "./Dialog.jsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import Checkmark from "./Checkmark";
 import MobileBeamtimeWorkflow from "./MobileBeamtimeWorkflow";
@@ -275,6 +276,7 @@ export default function BeamtimeBranches({
                             <div className="branch-actions">
                               <button
                                 type="button"
+                                className="text-action"
                                 onClick={() => openEditor(branch.id)}
                                 aria-label={`Edit ${label}`}
                               >
@@ -282,7 +284,7 @@ export default function BeamtimeBranches({
                               </button>
                               <button
                                 type="button"
-                                className="delete-branch"
+                                className="text-action destructive"
                                 aria-label={`Delete ${label}`}
                                 onClick={() => requestDelete(branch.id, label)}
                               >
@@ -313,13 +315,10 @@ export default function BeamtimeBranches({
           {branches.length + 1} {branches.length ? "beamtimes" : "beamtime"}
         </span>
       </div>
-      <dialog
+      <Dialog
         ref={dialogRef}
         className="project-dialog beamtime-dialog"
         aria-labelledby="beamtime-dialog-title"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
       >
         <div className="dialog-content">
           <h2 id="beamtime-dialog-title">
@@ -361,15 +360,12 @@ export default function BeamtimeBranches({
             </div>
           </form>
         </div>
-      </dialog>
-      <dialog
+      </Dialog>
+      <Dialog
         ref={deleteDialogRef}
         className="project-dialog"
         aria-labelledby="delete-beamtime-title"
         onClose={() => addButtonRef.current?.focus()}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
       >
         <div className="dialog-content">
           <h2 id="delete-beamtime-title">
@@ -396,7 +392,7 @@ export default function BeamtimeBranches({
             </button>
           </div>
         </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }

@@ -1,5 +1,11 @@
+import Icon from "./Icon.jsx";
+import SelectWidth from "./SelectWidth.jsx";
+import PageHeading from "./PageHeading.jsx";
+import { ConfirmationDialog } from "./Dialog.jsx";
 import React, {
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -7,21 +13,25 @@ import React, {
 import { flushSync } from "react-dom";
 import {
   beams,
+  beamModes,
+  programSponsors,
   cycleWeeks,
   newCycle,
+  nextAlternativeName,
   priorities,
   reservedNote,
   updateNote,
 } from "./plannerData.js";
 import "./planner.css";
+import { scheduleLines, linkedRange } from "./scheduleLines.js";
 
-import { currentUser } from "./data.js";
 import { supportList, detectorList } from "./portalLists.js";
 import PrioritySelect from "./PrioritySelect.jsx";
 import PlannerProjectEditor from "./PlannerProjectEditor.jsx";
 import ScheduleTabs from "./ScheduleTabs.jsx";
 import CycleSetup from "./CycleSetup.jsx";
 import BookingCells from "./BookingCells.jsx";
+import { sampleStatuses } from "./SampleStatusSelect.jsx";
 import MoveBooking from "./MoveBooking.jsx";
 
 const compact = window.matchMedia("(max-width: 780px)");
@@ -32,6 +42,48 @@ function watchWidth(listener) {
 const priorityOf = (project) => project.priority || "Unassigned";
 const isFlagged = (project, name) => project.slatedCycles?.includes(name);
 const dragType = "application/x-chess-booking";
+
+function SlatedCycles({ project, cycles, onChange }) {
+  const menuId = useId();
+  const menu = useRef(null);
+  const controls = useRef(null);
+  const names = cycles.map(cycle => cycle.name);
+  const assigned = [...new Set(project.slatedCycles ?? [])].filter(name => names.includes(name));
+  const available = names.filter(name => !assigned.includes(name));
+
+  function update(next) {
+    menu.current?.hidePopover();
+    flushSync(() => onChange(next));
+    const group = controls.current;
+    (group.querySelector(".add-tag") ?? group.querySelector("button"))?.focus({ preventScroll: true });
+  }
+
+  return (
+    <div className="cycle-tags" ref={controls} role="group" aria-label={`Slated cycles for project ${project.id}`}>
+      <span className="phone-label">Slated cycles</span>
+      {assigned.map(name => (
+        <button key={name} type="button" className="cycle-tag" aria-label={`Remove ${name} from project ${project.id}`}
+          onClick={() => update(assigned.filter(cycle => cycle !== name))}>
+          {name} ×
+        </button>
+      ))}
+      {available.length > 0 && (
+        <>
+          <button type="button" className="text-action add-tag" popoverTarget={menuId}
+            aria-label={`Add cycle to project ${project.id}`}>
+            <Icon name="plus" size={14} /> Add cycle
+          </button>
+          <div className="dropdown-menu available-cycles" popover="auto" id={menuId} ref={menu}
+            role="group" aria-label="Available cycles">
+            {available.map(name => (
+              <button key={name} type="button" onClick={() => update([...assigned, name])}>{name}</button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 function PriorityBoard({
   projects,
@@ -50,8 +102,9 @@ function PriorityBoard({
         </h2>
         <div className="priority-grid column-labels">
           <span>Project</span>
+          <span>Contact</span>
           <span>Priority</span>
-          <span>Slated cycle(s) · optional</span>
+          <span>Slated cycles</span>
         </div>
         {priorities.map((priority) => {
           const group = projects.filter((p) => priorityOf(p) === priority);
@@ -61,7 +114,7 @@ function PriorityBoard({
               <h3 className="priority-heading">
                 ● &nbsp;{priority}
                 {priority !== "Unassigned" && " priority"}{" "}
-                <small>{group.length}</small>
+                <small>{group.length} {group.length === 1 ? "project" : "projects"}</small>
               </h3>
               {group.map((p) => (
                 <div key={p.id} className="priority-row priority-grid">
@@ -71,10 +124,11 @@ function PriorityBoard({
                   >
                     <strong>MSN-C #{p.id}</strong>
                     <span>{p.name}</span>
-                    {p.externalContact && (
-                      <small>Contact: {p.externalContact}</small>
-                    )}
                   </button>
+                  <div className="priority-contact" role="group" aria-label="Contact">
+                    <span className="phone-label" aria-hidden="true">Contact</span>
+                    <span>{p.externalContact?.trim() || "Not set"}</span>
+                  </div>
                   <label className="priority-control">
                     <span className="phone-label">Priority</span>
                     <PrioritySelect
@@ -86,48 +140,11 @@ function PriorityBoard({
                       }
                     />
                   </label>
-                  <div className="cycle-tags">
-                    <span className="phone-label">Slated cycles</span>
-                    {(p.slatedCycles || []).map((name) => (
-                      <button
-                        key={name}
-                        aria-label={"Remove " + name + " from project " + p.id}
-                        onClick={() =>
-                          updatePlanning(p.id, {
-                            slatedCycles: p.slatedCycles.filter(
-                              (c) => c !== name,
-                            ),
-                          })
-                        }
-                      >
-                        {name} ×
-                      </button>
-                    ))}
-                    {cycles.some((c) => !isFlagged(p, c.name)) && (
-                      <select
-                        className="add-tag"
-                        aria-label={"Add cycle to project " + p.id}
-                        value=""
-                        onChange={(e) =>
-                          updatePlanning(p.id, {
-                            slatedCycles: [
-                              ...(p.slatedCycles || []),
-                              e.target.value,
-                            ],
-                          })
-                        }
-                      >
-                        <option value="" disabled>
-                          + Add cycle
-                        </option>
-                        {cycles
-                          .filter((c) => !isFlagged(p, c.name))
-                          .map((c) => (
-                            <option key={c.name}>{c.name}</option>
-                          ))}
-                      </select>
-                    )}
-                  </div>
+                  <SlatedCycles
+                    project={p}
+                    cycles={cycles}
+                    onChange={slatedCycles => updatePlanning(p.id, { slatedCycles })}
+                  />
                 </div>
               ))}
             </section>
@@ -137,7 +154,7 @@ function PriorityBoard({
       </section>
       <aside>
         <a className="button primary" href="#/planner/schedule">
-          Schedule Planner →
+          Schedule Planner <Icon name="arrow" size={16} />
         </a>
         <p>Choose a cycle to schedule projects by beamline and week.</p>
         <button
@@ -176,14 +193,24 @@ function BookingCard({
   flagged,
   location,
   onJump,
+  onReorder,
+  onBookingDragStart,
   openEditor,
 }) {
   return (
     <button
       className="project-chip booking-card"
       data-priority={priorityOf(project)}
-      id={selection.entryId ? "booking-" + selection.entryId : undefined}
-      draggable={Boolean(onSelect || onJump)}
+      id={selection.entryId && !onJump ? "booking-" + selection.entryId : undefined}
+      draggable
+      title={onReorder ? "Drag to reorder, or use Alt + Up or Down" : undefined}
+      aria-keyshortcuts={onReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+      onKeyDown={(event) => {
+        if (onReorder && event.altKey && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+          event.preventDefault();
+          onReorder(event.key === "ArrowUp" ? -1 : 1);
+        }
+      }}
       aria-pressed={onJump ? undefined : selected}
       onClick={(event) => {
         if (onJump) onJump(event.currentTarget);
@@ -192,15 +219,12 @@ function BookingCard({
           openEditor(project.id, event.currentTarget);
         }
       }}
-      onDragStart={(e) => {
-        e.dataTransfer.setData(dragType, JSON.stringify(selection));
-        e.dataTransfer.effectAllowed = selection.entryId ? "move" : "copy";
-      }}
+      onDragStart={event => onBookingDragStart(event, selection)}
     >
       <strong>
         MSN-C #{project.id} · {priorityOf(project)}
       </strong>
-      {flagged && <small>⚑ {flagged}</small>}
+      {flagged && <small>{flagged}</small>}
       {project.name}
       {location && <small className="booking-location">{location} ↗</small>}
     </button>
@@ -223,7 +247,55 @@ function BeamSelector({ beam, setBeam }) {
   );
 }
 
+// Row-spanning week and date cells can also receive the drop.
+function dropIndex(event) {
+  const rows = event.currentTarget.rows;
+  for (const row of rows) {
+    const { top, height } = row.getBoundingClientRect();
+    if (event.clientY < top + height / 2) return row.sectionRowIndex;
+  }
+  return rows.length;
+}
+
+function animateBookingDrop(table, commit) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    commit();
+    return;
+  }
+  const cards = () => table.querySelectorAll(".booking-card");
+  const before = new Map(Array.from(cards(), card => [card.id, card.getBoundingClientRect().top]));
+  let movedId;
+  flushSync(() => { movedId = commit(); });
+  if (!movedId) return;
+
+  const viewport = table.parentElement.getBoundingClientRect();
+  for (const card of cards()) {
+    for (const animation of card.getAnimations()) {
+      if (animation.id === "booking-drop") animation.cancel();
+    }
+    const rect = card.getBoundingClientRect();
+    if (rect.bottom < viewport.top || rect.top > viewport.bottom) continue;
+    const landed = card.id === "booking-" + movedId;
+    const previousTop = before.get(card.id);
+    // Keep long moves local to the destination, including drops from the palette.
+    const dy = previousTop == null ? -8 : Math.max(-96, Math.min(96, previousTop - rect.top));
+    if (!landed && Math.abs(dy) < 1) continue;
+    const from = { transform: `translateY(${dy}px)` };
+    const to = { transform: "translateY(0)" };
+    if (landed) {
+      from.boxShadow = "inset 0 0 0 2px var(--action)";
+      to.boxShadow = "inset 0 0 0 0 transparent";
+    }
+    card.animate([from, to], {
+      id: "booking-drop",
+      duration: landed ? 320 : 220,
+      easing: "cubic-bezier(0.2, 0.7, 0.2, 1)",
+    });
+  }
+}
+
 function BeamScheduleTable({
+  pinnedControls,
   mobile,
   toSchedule,
   scheduled,
@@ -240,36 +312,103 @@ function BeamScheduleTable({
   place,
   edit,
   editOpen,
-  remove,
+  onUnschedule,
+  onBookingDragStart,
+  from,
+  to,
+  restore,
+  onLink,
 }) {
   const fields = beams[beam];
-  const [dragWeek, setDragWeek] = useState(null);
-  const [pendingRemoval, setPendingRemoval] = useState(null);
-  const removalDialog = useRef(null);
-  const removalWeek = useRef(null);
-
-  function requestRemoval(entry, project, week, trigger) {
-    removalWeek.current = trigger.closest(".agenda-week");
-    flushSync(() => setPendingRemoval({ entry, project, week }));
-    removalDialog.current.showModal();
+  const fieldOptions = {
+    "Mono/White": beamModes,
+    "Program Sponsor": programSponsors,
+    "Sample Status": sampleStatuses,
+  };
+  for (const [field, resource] of Object.entries(choices)) {
+    const labels = resource.items.filter(item => !item.retired).map(item => item.name);
+    if (resource.onAdd) labels.push(`+ ${resource.config.addLabel}…`);
+    fieldOptions[field] = labels;
   }
+  const table = useRef(null);
+  const beamHeading = useRef(null);
+  useLayoutEffect(() => {
+    const controls = pinnedControls.current;
+    const heading = beamHeading.current;
+    const grid = table.current;
+    const columns = grid.tHead;
+    const planner = grid.closest(".cycle-planner");
+    // The horizontal scroller contains the real table header. Move that header
+    // below the sticky beam controls as the document scrolls vertically.
+    function alignColumns() {
+      const offset = heading.getBoundingClientRect().bottom - grid.getBoundingClientRect().top;
+      columns.style.transform = `translateY(${Math.max(0, Math.min(offset, grid.offsetHeight - columns.offsetHeight))}px)`;
+    }
+    const palette = planner.querySelector(".project-palette");
+    function measure() {
+      if (palette) palette.style.setProperty("--palette-height", palette.offsetHeight + "px");
+      planner.style.setProperty("--schedule-controls-height", controls.offsetHeight + "px");
+      planner.style.setProperty("--schedule-heading-height", (heading.offsetHeight + columns.offsetHeight) + "px");
+      alignColumns();
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (palette) observer.observe(palette);
+    for (const element of [controls, heading, columns, grid, document.querySelector(".site-header")]) {
+      observer.observe(element);
+    }
+    window.addEventListener("scroll", alignColumns, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", alignColumns);
+      planner.style.removeProperty("--schedule-controls-height");
+      planner.style.removeProperty("--schedule-heading-height");
+    };
+  }, [beam, mobile, pinnedControls]);
+  const { groups, bounds } = scheduleLines(weeks, schedule, beam);
+  const range = linkedRange(bounds, from, to ?? from);
+  const linked = Boolean(range);
+  useEffect(() => {
+    if (restore && linked) {
+      table.current?.querySelector("tr[data-linked]")?.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  }, [restore, linked, from, to, beam, cycle.name, schedule.id]);
 
-  function confirmRemoval() {
-    removalDialog.current.close();
-    flushSync(() => remove(pendingRemoval.entry.id));
-    const week = removalWeek.current;
-    (
-      week.querySelector(".agenda-placement :is(select, button):enabled") ||
-      week.querySelector("th")
-    ).focus({ preventScroll: true });
+  function targetFor(event) {
+    if (event.target.closest("button, input, textarea, select, label, a, [contenteditable=true]")) return null;
+    return event.target.closest("[data-link-target]")?.dataset.linkTarget;
   }
+  useEffect(() => {
+    if (!linked) return;
+    function dismissOnClickAway(event) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      // Row whitespace handles replacement and Shift-selection in linkLine.
+      if (table.current?.contains(target) && (target.closest("tr[data-linked]") || targetFor(event))) return;
+      onLink(null);
+    }
+    document.addEventListener("click", dismissOnClickAway, true);
+    return () => document.removeEventListener("click", dismissOnClickAway, true);
+  }, [linked, onLink]);
+
+  function linkLine(event) {
+    const target = targetFor(event);
+    if (!target) return;
+    event.preventDefault();
+    const anchor = event.shiftKey && linked ? from : target;
+    onLink(anchor, target);
+  }
+  const [dropTarget, setDropTarget] = useState(null);
+  useEffect(() => {
+    const clear = () => setDropTarget(null);
+    window.addEventListener("dragend", clear);
+    return () => window.removeEventListener("dragend", clear);
+  }, []);
   return (
     <section className="plan-panel beam-panel">
-      <div className="beam-table-heading">
+      <div ref={beamHeading} className="beam-table-heading">
         <BeamSelector beam={beam} setBeam={setBeam} />
-        <h2>
-          <span className="sr-only">{beam} schedule · </span>Cycle {cycle.name}
-        </h2>
+        {from && !linked && <small role="status">The linked rows are unavailable.</small>}
       </div>
       <div
         key={beam}
@@ -278,100 +417,126 @@ function BeamScheduleTable({
         aria-label={beam + " schedule, scroll horizontally"}
         tabIndex={0}
       >
-        <table className="beam-schedule">
+        <table ref={table} className="beam-schedule"
+          onClick={linkLine}
+          onMouseDown={event => {
+            if (event.shiftKey && targetFor(event)) event.preventDefault();
+          }}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.repeat) linkLine(event);
+            if (event.key === "Escape" && linked && targetFor(event)) onLink(null);
+          }}
+        >
           <caption className="sr-only">
             {beam} schedule for cycle {cycle.name}
           </caption>
-          <colgroup>
-            <col className="week-column" />
-            <col className="date-column" />
-            <col className="project-column" />
-            {fields.map((field) => (
-              <col key={field} data-field={field} />
-            ))}
-          </colgroup>
           <thead>
             <tr>
               {["Week", "Date", "Project", ...fields].map((field) => (
-                <th key={field} scope="col">
-                  {field}
+                <th key={field} scope="col" data-field={field}>
+                  {field.endsWith(" CHESS Support")
+                    ? <>{field.split(" ")[0]} <br />CHESS Support</>
+                    : field}
+                  {fieldOptions[field] && (
+                    <span className="schedule-option-measure" aria-hidden="true">
+                      {fieldOptions[field].map((label, index) => <span key={index}>{label}</span>)}
+                    </span>
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
-          {weeks.map((week) => {
+          {groups.map(({ week, entries, first, last }) => {
             const context = beam + " week " + week.label;
-            const entries = schedule.entries.filter(
-              (entry) => entry.beam === beam && entry.week === week.index,
-            );
+            const weekTarget = "week:" + week.index;
+            const fullWeek = linked && first >= range.first && last <= range.last;
             const repeatBookings = scheduled.filter(
               (project) =>
                 !entries.some((entry) => entry.projectId === project.id),
             );
             const hasCandidates = toSchedule.length + repeatBookings.length > 0;
             const rows = entries.length && week.bookable ? entries : [null];
+            const insertion = dropTarget?.week === week.index ? dropTarget.index : -1;
             return (
               <tbody
                 className={"agenda-week" + (week.bookable ? "" : " reserved")}
                 key={beam + week.index}
-                data-drag-over={dragWeek === week.index || undefined}
+                data-linked-week={fullWeek || undefined}
+                data-drop-empty={insertion >= 0 && !entries.length || undefined}
                 onDragOver={(event) => {
                   if (
                     week.bookable &&
                     event.dataTransfer.types.includes(dragType)
                   ) {
                     event.preventDefault();
-                    setDragWeek(week.index);
+                    const index = dropIndex(event);
+                    if (index !== insertion) setDropTarget({ week: week.index, index });
                   }
                 }}
                 onDragLeave={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget))
-                    setDragWeek(null);
+                    setDropTarget(null);
                 }}
                 onDrop={(event) => {
-                  setDragWeek(null);
+                  setDropTarget(null);
                   if (
                     !week.bookable ||
                     !event.dataTransfer.types.includes(dragType)
                   )
                     return;
                   event.preventDefault();
+                  let item;
                   try {
-                    place(
-                      JSON.parse(event.dataTransfer.getData(dragType)),
-                      beam,
-                      week.index,
-                    );
+                    item = JSON.parse(event.dataTransfer.getData(dragType));
                   } catch {
-                    /* Ignore unrelated drops. */
+                    return;
                   }
+                  if (item?.cycle !== cycle.name || item.schedule !== schedule.id) return;
+                  const beforeId = entries[dropIndex(event)]?.id;
+                  animateBookingDrop(event.currentTarget.closest("table"), () =>
+                    place(item, beam, week.index, beforeId)
+                  );
                 }}
               >
                 {rows.map((entry, index) => {
                   const project =
                     entry && projects.find((p) => p.id === entry.projectId);
+                  function moveRow(offset) {
+                    if (!entries[index + offset]) return;
+                    const before = entries[offset < 0 ? index - 1 : index + 2];
+                    place({ projectId: entry.projectId, entryId: entry.id }, beam, week.index, before?.id);
+                  }
                   return (
-                    <tr key={entry?.id ?? "open"}>
+                    <tr
+                      key={entry?.id ?? "open"}
+                      data-link-target={entry ? "booking:" + entry.id : weekTarget}
+                      data-linked={linked && first + index >= range.first && first + index <= range.last || undefined}
+                      data-drop-before={entry && index === insertion || undefined}
+                      data-drop-after={entry && insertion === rows.length && index === rows.length - 1 || undefined}
+                    >
                       {index === 0 && (
                         <>
                           <th
                             scope="rowgroup"
+                            data-link-target={weekTarget}
                             rowSpan={rows.length}
-                            tabIndex={-1}
+                            aria-keyshortcuts="Enter Shift+Enter Escape"
+                            tabIndex={0}
                           >
                             {week.bookable ? "Week " + week.label : week.label}
                             {rows.length > 1 && (
                               <small>{rows.length} projects</small>
                             )}
                           </th>
-                          <td className="week-date" rowSpan={rows.length}>
+                          <td className="week-date" data-link-target={weekTarget} rowSpan={rows.length}>
                             {week.date}
                           </td>
                         </>
                       )}
                       {week.bookable ? (
                         <>
-                          <td className="schedule-project-cell">
+                          <td className="schedule-project-cell" tabIndex={entry ? 0 : undefined}
+                            aria-keyshortcuts={entry ? "Enter Shift+Enter Escape" : undefined}>
                             {index === 0 && (
                               <div className="agenda-placement">
                                 {!mobile && selection ? (
@@ -403,6 +568,7 @@ function BeamScheduleTable({
                                             projectId: Number(
                                               event.target.value,
                                             ),
+                                            repeatBooking: event.target.selectedOptions[0].hasAttribute("data-repeat"),
                                           },
                                           beam,
                                           week.index,
@@ -420,10 +586,7 @@ function BeamScheduleTable({
                                           options.length > 0 && (
                                             <optgroup key={label} label={label}>
                                               {options.map((p) => (
-                                                <option key={p.id} value={p.id}>
-                                                  {isFlagged(p, cycle.name)
-                                                    ? "⚑ "
-                                                    : ""}
+                                                <option key={p.id} value={p.id} data-repeat={options === repeatBookings || undefined}>
                                                   #{p.id} · {p.name}
                                                 </option>
                                               ))}
@@ -437,50 +600,44 @@ function BeamScheduleTable({
                             )}
                             {project && (
                               <>
-                                <BookingCard
-                                  project={project}
-                                  selection={{
-                                    projectId: project.id,
-                                    entryId: entry.id,
-                                  }}
-                                  selected={
-                                    mobile
-                                      ? undefined
-                                      : selection?.entryId === entry.id
-                                  }
-                                  onSelect={mobile ? undefined : select}
-                                  openEditor={openEditor}
-                                />
-                                <div className="booking-controls">
-                                  {mobile && (
-                                    <MoveBooking
-                                      entry={entry}
-                                      weeks={weeks}
-                                      schedule={schedule}
-                                      place={place}
-                                    />
-                                  )}
+                                <div className="booking-item">
+                                  <BookingCard
+                                    project={project}
+                                    selection={{
+                                      projectId: project.id,
+                                      entryId: entry.id,
+                                    }}
+                                    selected={
+                                      mobile
+                                        ? undefined
+                                        : selection?.entryId === entry.id
+                                    }
+                                    onSelect={mobile ? undefined : select}
+                                    onBookingDragStart={onBookingDragStart}
+                                    onReorder={entries.length > 1 ? moveRow : undefined}
+                                    openEditor={openEditor}
+                                  />
                                   <button
-                                    className="button secondary remove-booking"
+                                    type="button"
+                                    className="unschedule-booking"
                                     aria-haspopup="dialog"
-                                    aria-label={
-                                      "Remove project " +
-                                      project.id +
-                                      " from " +
-                                      context
-                                    }
-                                    onClick={(event) =>
-                                      requestRemoval(
-                                        entry,
-                                        project,
-                                        week,
-                                        event.currentTarget,
-                                      )
-                                    }
+                                    aria-label={`Unschedule project ${project.id} from ${context}`}
+                                    onClick={() => onUnschedule(entry.id)}
                                   >
-                                    Remove
+                                    Unschedule
                                   </button>
                                 </div>
+                                {mobile && (
+                                  <MoveBooking
+                                    entry={entry}
+                                    weeks={weeks}
+                                    schedule={schedule}
+                                    place={place}
+                                    rowIndex={index}
+                                    rowCount={entries.length}
+                                    onReorder={moveRow}
+                                  />
+                                )}
                               </>
                             )}
                           </td>
@@ -523,53 +680,36 @@ function BeamScheduleTable({
           })}
         </table>
       </div>
-      <dialog
-        ref={removalDialog}
-        className="project-dialog"
-        aria-labelledby="remove-booking-title"
-        aria-describedby="remove-booking-description"
-        onClose={() => setPendingRemoval(null)}
-      >
-        <div className="dialog-content">
-          <h2 id="remove-booking-title">Remove booking?</h2>
-          <p id="remove-booking-description">
-            {pendingRemoval && (
-              <>
-                Remove{" "}
-                <strong>
-                  MSN-C #{pendingRemoval.project.id} ·{" "}
-                  {pendingRemoval.project.name}
-                </strong>{" "}
-                from {beam}, week {pendingRemoval.week.label} (
-                {pendingRemoval.week.date})? The project and its other bookings
-                will be kept.
-              </>
-            )}
-          </p>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => removalDialog.current.close()}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="button danger"
-              onClick={confirmRemoval}
-            >
-              Remove booking
-            </button>
-          </div>
-        </div>
-      </dialog>
     </section>
   );
 }
 
+function ScheduleHeader({ children }) {
+  return (
+    <div className="schedule-header">
+      <PageHeading backHref="#/planner" backLabel="Back to cycle planner">Schedule Planner</PageHeading>
+      {children}
+    </div>
+  );
+}
+
+function resourceChoices({ items, updateItems, canManage }, config) {
+  function add(name) {
+    const matches = items.filter(item => item.name.toLowerCase() === name.toLowerCase());
+    const active = matches.find(item => !item.retired);
+    if (active) return active;
+    const retired = matches[0];
+    const resource = { id: retired?.id ?? crypto.randomUUID(), name };
+    updateItems(retired
+      ? items.map(item => item.id === retired.id ? resource : item)
+      : [...items, resource]);
+    return resource;
+  }
+  return { items, config, onAdd: canManage ? add : undefined };
+}
+
 function Schedule({
-  createCycle,
+  scheduleLocation,
   support,
   detectors,
   updatePlanning,
@@ -578,34 +718,22 @@ function Schedule({
   setCycles,
   mobile,
   openEditor,
-  updateCycleReferences,
 }) {
-  function addSupport(name) {
-    const matches = support.items.filter(item => item.name.toLowerCase() === name.toLowerCase());
-    const active = matches.find(item => !item.retired);
-    if (active) return active;
-    const retired = matches[0];
-    const member = { id: retired?.id ?? crypto.randomUUID(), name };
-    support.updateItems(retired
-      ? support.items.map(item => item.id === retired.id ? member : item)
-      : [...support.items, member]);
-    return member;
-  }
-  const supportChoices = {
-    items: support.items, idField: supportList.idField,
-    onAdd: support.canManageSupport ? addSupport : undefined,
-  };
+  const supportChoices = resourceChoices(support, supportList);
   const choices = {
     "Primary CHESS Support": supportChoices,
     "Secondary CHESS Support": supportChoices,
-    Detector: { items: detectors.items, idField: detectorList.idField },
+    Detector: resourceChoices(detectors, detectorList),
   };
-  const [beam, setBeam] = useState("ID1A3");
-  const [selectedCycle, setCycleName] = useState(cycles[0]?.name ?? "");
+  const { params, navigate, restore } = scheduleLocation;
+  const requestedBeam = params.get("beam");
+  const beam = Object.hasOwn(beams, requestedBeam) ? requestedBeam : "ID1A3";
+  const selectedCycle = params.get("cycle");
   const cycle = cycles.find((c) => c.name === selectedCycle) ?? cycles[0];
   const cycleName = cycle?.name ?? "";
-  const [tab, setTab] = useState("");
+  const tab = params.get("schedule");
   const [picked, select] = useState(null);
+  const [bookingAction, setBookingAction] = useState(null);
   const selection =
     picked &&
     projects.some(
@@ -614,11 +742,12 @@ function Schedule({
       ? picked
       : null;
   const [sort, setSort] = useState("flag");
-  const [formMode, setFormMode] = useState(null);
-  const admin = currentUser.id === "kelly-nygren";
+  const [deleting, setDeleting] = useState(null);
   const [message, setMessage] = useState("");
   const messageTimer = useRef(null);
-  const cycleActions = useRef(null);
+  const pinnedControls = useRef(null);
+  const [mobileBookingsOpen, setMobileBookingsOpen] = useState(false);
+  const mobileBookings = useRef(null);
   useEffect(() => () => window.clearTimeout(messageTimer.current), []);
   function announce(text) {
     window.clearTimeout(messageTimer.current);
@@ -626,41 +755,25 @@ function Schedule({
     if (text)
       messageTimer.current = window.setTimeout(() => setMessage(""), 5000);
   }
-  const cycleDialog = formMode && (
-    <CycleSetup
-      cycle={formMode === "edit" ? cycle : undefined}
-      cycles={cycles}
-      onClose={closeForm}
-      onSave={(name, calendar) => {
-        if (formMode === "edit") {
-          saveCycle(name, calendar);
-        } else {
-          createCycle(name, calendar);
-          chooseCycle(name);
-          announce("Created cycle " + name + ".");
-        }
-        closeForm();
-      }}
-    />
-  );
   if (!cycle)
     return (
       <>
+        <ScheduleHeader />
         <p>No cycles to plan.</p>
-        <button
-          ref={cycleActions}
-          className="button primary"
-          aria-haspopup="dialog"
-          onClick={() => setFormMode("add")}
-        >
-          Create cycle
-        </button>
-        {cycleDialog}
+        <a className="button secondary" href="#/cycles">Manage cycles</a>
       </>
     );
   const schedule =
     cycle.schedules.find((s) => s.id === tab) ||
     cycle.schedules.find((s) => s.id === cycle.current);
+  // Alternative schedules can contain copies with the same booking IDs.
+  const actionEntry = bookingAction?.cycle === cycleName && bookingAction.schedule === schedule.id
+    ? schedule.entries.find(entry => entry.id === bookingAction.entryId)
+    : null;
+  const draggingBooking = actionEntry && bookingAction.kind === "drag";
+  const pendingBooking = draggingBooking ? null : actionEntry;
+  const validScope = (!selectedCycle || selectedCycle === cycleName) &&
+    (!tab || tab === schedule.id) && (!requestedBeam || requestedBeam === beam);
   const weeks = cycleWeeks(cycle);
   const locations = new Map();
   for (const entry of schedule.entries) {
@@ -679,12 +792,18 @@ function Schedule({
   const toSchedule = sorted.filter((project) => !locations.has(project.id));
   const scheduled = sorted.filter((project) => locations.has(project.id));
 
+  function writeBookingDrag(event, item) {
+    event.dataTransfer.setData(dragType, JSON.stringify({ ...item, cycle: cycleName, schedule: schedule.id }));
+    event.dataTransfer.effectAllowed = item.entryId ? "move" : "copy";
+  }
+
   function paletteCard(project) {
     return (
       <BookingCard
         key={project.id}
         project={project}
         selection={{ projectId: project.id }}
+        onBookingDragStart={writeBookingDrag}
         onSelect={select}
         openEditor={openEditor}
         selected={selection?.projectId === project.id && !selection.entryId}
@@ -728,25 +847,21 @@ function Schedule({
     );
   }
 
-  const scheduledList = scheduled.length > 0 && (
-    <details className="scheduled-projects">
-      <summary>Scheduled ({scheduled.length})</summary>
-      {scheduled.map((project) => (
-        <div key={project.id} className="scheduled-project">
-          {locations.get(project.id).map((entry) => (
-            <BookingCard
-              key={entry.id}
-              project={project}
-              selection={{ projectId: project.id }}
-              flagged={isFlagged(project, cycleName) && cycleName}
-              location={entry.beam + " · Week " + weeks[entry.week].label}
-              onJump={(trigger) => jumpToBooking(entry, trigger)}
-            />
-          ))}
-        </div>
+  const scheduledCards = scheduled.map((project) => (
+    <div key={project.id} className="scheduled-project">
+      {locations.get(project.id).map((entry) => (
+        <BookingCard
+          key={entry.id}
+          project={project}
+          selection={{ projectId: project.id, entryId: entry.id }}
+          onBookingDragStart={writeBookingDrag}
+          flagged={isFlagged(project, cycleName) && cycleName}
+          location={entry.beam + " · Week " + weeks[entry.week].label}
+          onJump={(trigger) => jumpToBooking(entry, trigger)}
+        />
       ))}
-    </details>
-  );
+    </div>
+  ));
   function changeCycle(transform) {
     setCycles((items) =>
       items.map((c) => (c.name === cycleName ? transform(c) : c)),
@@ -778,61 +893,48 @@ function Schedule({
       };
     });
   }
+  function setBeam(next) {
+    navigate({ cycle: cycleName, schedule: schedule.id, beam: next });
+  }
   function changeTab(id) {
-    setTab(id);
+    navigate({ cycle: cycleName, schedule: id || cycle.current, beam });
+    setBookingAction(null);
     select(null);
     announce("");
   }
   function chooseCycle(name) {
-    setCycleName(name);
-    changeTab("");
-  }
-  function closeForm() {
-    setFormMode(null);
-    requestAnimationFrame(() => cycleActions.current?.focus());
-  }
-  function saveCycle(name, calendar) {
-    changeCycle((c) => ({ ...c, ...calendar, name }));
-    if (name !== cycleName) updateCycleReferences(cycleName, name);
-    setCycleName(name);
-    announce("Cycle updated.");
-  }
-  function deleteCycle() {
-    if (
-      !admin ||
-      !window.confirm(
-        `Delete cycle ${cycleName}? This removes its current schedule, all alternatives, bookings, planning notes, and project cycle flags. Projects are kept. This cannot be undone.`,
-      )
-    )
-      return;
-    setCycles((items) => items.filter((c) => c.name !== cycleName));
-    updateCycleReferences(cycleName, null);
-    chooseCycle(cycles.find((c) => c.name !== cycleName)?.name ?? "");
+    navigate({ cycle: name, beam });
+    setBookingAction(null);
+    select(null);
+    announce("");
   }
   function copySchedule() {
     const id = crypto.randomUUID();
     changeCycle((c) => ({
       ...c,
-      nextNumber: c.nextNumber + 1,
       schedules: [
         ...c.schedules,
         {
           ...structuredClone(schedule),
           id,
-          name: "Alternative schedule #" + c.nextNumber,
+          name: nextAlternativeName(c.schedules),
         },
       ],
     }));
     changeTab(id);
   }
-  function place(item, beam, week) {
+  function place(item, beam, week, beforeId) {
     const source =
       item?.entryId && schedule.entries.find((e) => e.id === item.entryId);
     if (
       !item ||
-      (item.entryId ? !source : !active.some((p) => p.id === item.projectId))
+      (item.entryId ? !source || source.projectId !== item.projectId : !active.some((p) => p.id === item.projectId))
     )
       return;
+    if (!source && !item.repeatBooking && locations.has(item.projectId)) {
+      announce("This project is already scheduled. Drag its booking to move it.");
+      return;
+    }
     if (
       schedule.entries.some(
         (e) =>
@@ -845,6 +947,12 @@ function Schedule({
       announce("That project is already in this week.");
       return;
     }
+    const sameWeek = source && source.beam === beam && source.week === week;
+    if (sameWeek) {
+      const rows = schedule.entries.filter(e => e.beam === beam && e.week === week);
+      const next = rows[rows.indexOf(source) + 1];
+      if (beforeId === source.id || beforeId === next?.id) return;
+    }
     const project = projects.find((p) => p.id === item.projectId);
     const entry = source || {
       id: crypto.randomUUID(),
@@ -854,20 +962,29 @@ function Schedule({
       },
     };
     changeSchedule((s) => {
+      const entries = s.entries.filter(e => e.id !== entry.id);
+      const index = beforeId ? entries.findIndex(e => e.id === beforeId) : -1;
+      const insertAt = index < 0 ? entries.length : index;
+      if (sameWeek) {
+        entries.splice(insertAt, 0, source);
+        return { ...s, entries };
+      }
       const weeks = { ...s.openNotes?.[beam] };
       const notes = { ...entry.notes, ...weeks[week] };
       delete weeks[week];
+      entries.splice(insertAt, 0, { ...entry, notes, beam, week });
       return {
         ...s,
         openNotes: { ...s.openNotes, [beam]: weeks },
-        entries: [
-          ...s.entries.filter((e) => e.id !== entry.id),
-          { ...entry, notes, beam, week },
-        ],
+        entries,
       };
     });
+    setBookingAction(null);
     select(null);
-    announce("Placed MSN-C #" + project.id + " on " + beam + ".");
+    announce(sameWeek
+      ? "Updated project order for " + beam + " week " + weeks[week].label + "."
+      : "Placed MSN-C #" + project.id + " on " + beam + ".");
+    return entry.id;
   }
   function edit(entry, field, value) {
     if (field === "Sample Status") {
@@ -881,172 +998,162 @@ function Schedule({
       ),
     );
   }
-  function remove(id) {
-    changeEntries((entries) => entries.filter((e) => e.id !== id));
-    select(null);
-    announce("Booking removed.");
+  function startBookingAction(kind, entryId) {
+    setBookingAction({ kind, entryId, cycle: cycleName, schedule: schedule.id });
   }
+  function unschedule(entry) {
+    const week = document.getElementById("booking-" + entry.id)?.closest(".agenda-week");
+    flushSync(() => {
+      changeEntries(entries => entries.filter(e => e.id !== entry.id));
+      select(null);
+    });
+    announce(`Unscheduled MSN-C #${entry.projectId} from ${entry.beam}, week ${weeks[entry.week].label}.`);
+    (week?.querySelector(".agenda-placement :is(select, button):enabled") ?? week?.querySelector("th"))
+      ?.focus({ preventScroll: true });
+  }
+  const cyclePicker = (
+    <label className="cycle-controls">
+      Cycle
+      <SelectWidth labels={cycles.map(c => c.name)}>
+        <select value={cycleName} onChange={e => chooseCycle(e.target.value)}>
+          {cycles.map(c => <option key={c.name}>{c.name}</option>)}
+        </select>
+      </SelectWidth>
+    </label>
+  );
   return (
     <>
-      <div className="cycle-controls">
-        <label>
-          Cycle to plan
-          <select
-            value={cycleName}
-            onChange={(e) => chooseCycle(e.target.value)}
-          >
-            {cycles.map((c) => (
-              <option key={c.name}>{c.name}</option>
-            ))}
-          </select>
-        </label>
-        <button
-          ref={cycleActions}
-          type="button"
-          className="cycle-action-trigger"
-          popoverTarget="cycle-action-list"
-        >
-          Cycle actions
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-        <div
-          id="cycle-action-list"
-          popover="auto"
-          className="planner-action-list cycle-action-list"
-        >
-          <button
-            aria-haspopup="dialog"
-            onClick={() => setFormMode("add")}
-            popoverTarget="cycle-action-list"
-            popoverTargetAction="hide"
-          >
-            Add cycle
-          </button>
-          {admin && (
-            <button
-              aria-haspopup="dialog"
-              onClick={() => setFormMode("edit")}
-              popoverTarget="cycle-action-list"
-              popoverTargetAction="hide"
-            >
-              {cycle.start ? "Edit cycle" : "Set up cycle"}
-            </button>
-          )}
-          {admin && (
-            <button
-              className="danger"
-              onClick={deleteCycle}
-              popoverTarget="cycle-action-list"
-              popoverTargetAction="hide"
-            >
-              Delete cycle
-            </button>
-          )}
-        </div>
-      </div>
-      {cycleDialog}
+      <ScheduleHeader>{!mobile && cyclePicker}</ScheduleHeader>
+      {(!validScope || (!cycle.start && params.has("from"))) && (
+        <p role="status">The linked schedule location is unavailable.</p>
+      )}
       {!cycle.start && (
         <div className="cycle-setup-prompt">
           <p>This cycle needs a calendar before projects can be scheduled.</p>
-          {admin && (
-            <button
-              className="button secondary"
-              aria-haspopup="dialog"
-              onClick={() => setFormMode("edit")}
-            >
-              Set up calendar
-            </button>
-          )}
+          <a className="button secondary" href="#/cycles">Manage cycles</a>
         </div>
       )}
-      <ScheduleTabs
-        key={cycle.name}
-        {...{ cycle, schedule, mobile }}
-        onSelect={changeTab}
-        onCopy={copySchedule}
-        onRename={(id, name) => {
-          changeCycle((c) => ({
-            ...c,
-            schedules: c.schedules.map((s) =>
-              s.id === id ? { ...s, name } : s,
-            ),
-          }));
-          announce("Schedule renamed to " + name + ".");
-        }}
-        onMakeCurrent={() => {
-          changeCycle((c) => ({ ...c, current: schedule.id }));
-          announce("Current schedule updated.");
-        }}
-        onDelete={() => {
-          if (
-            !window.confirm(
-              "Delete " + schedule.name + " from " + cycleName + "?",
-            )
-          )
-            return;
-          changeCycle((c) => ({
-            ...c,
-            schedules: c.schedules.filter((s) => s.id !== schedule.id),
-          }));
+      <div className="schedule-pinned-controls" ref={pinnedControls}>
+        <div className="schedule-toolbar">
+          {mobile && cyclePicker}
+          <ScheduleTabs
+            key={cycle.name}
+            {...{ cycle, schedule, mobile }}
+            onSelect={changeTab}
+            onCopy={copySchedule}
+            onRename={(id, name) => {
+              changeCycle((c) => ({
+                ...c,
+                schedules: c.schedules.map((s) =>
+                  s.id === id ? { ...s, name } : s,
+                ),
+              }));
+              announce("Schedule renamed to " + name + ".");
+            }}
+            onMakeCurrent={() => {
+              changeCycle((c) => ({ ...c, current: schedule.id }));
+              announce("Current schedule updated.");
+            }}
+            onDelete={() => setDeleting({ cycle: cycleName, schedule: schedule.id })}
+          />
+        </div>
+        {mobile && cycle.start && (
+          <aside className="mobile-workload" aria-label="Active projects">
+            <p>
+              <strong>{toSchedule.length} to schedule</strong> ·{" "}
+              {scheduled.length} scheduled
+            </p>
+            {scheduled.length > 0 && (
+              <button type="button" className="text-action mobile-scheduled-toggle"
+                aria-expanded={mobileBookingsOpen} aria-controls="mobile-scheduled-bookings"
+                onClick={() => {
+                  flushSync(() => setMobileBookingsOpen(!mobileBookingsOpen));
+                  const list = mobileBookings.current;
+                  if (!mobileBookingsOpen && list.getBoundingClientRect().top < pinnedControls.current.getBoundingClientRect().bottom) {
+                    list.scrollIntoView({ block: "start" });
+                  }
+                }}>
+                <Icon name="arrow" size={14} /> Scheduled ({scheduled.length})
+              </button>
+            )}
+          </aside>
+        )}
+      </div>
+      {mobile && cycle.start && scheduled.length > 0 && (
+        <div id="mobile-scheduled-bookings" className="scheduled-projects mobile-scheduled-bookings"
+          ref={mobileBookings} hidden={!mobileBookingsOpen}>
+          {scheduledCards}
+        </div>
+      )}
+      {deleting?.cycle === cycleName && deleting.schedule === schedule.id && schedule.id !== cycle.current && (
+        <ConfirmationDialog destructive title={`Delete ${schedule.name}?`} action="Delete schedule" onClose={() => setDeleting(null)} onConfirm={() => {
+          changeCycle(c => ({ ...c, schedules: c.schedules.filter(s => s.id !== schedule.id) }));
           changeTab("");
-        }}
-      />
+        }}>
+          This removes the alternative schedule and its bookings from cycle {cycleName}.
+        </ConfirmationDialog>
+      )}
+      {pendingBooking && (
+        <ConfirmationDialog title="Unschedule this booking?" action="Unschedule" openedByDrop={bookingAction.kind === "drop"} onClose={() => setBookingAction(null)}
+          onConfirm={() => unschedule(pendingBooking)}>
+          Unschedule <strong>MSN-C #{pendingBooking.projectId} · {projects.find(p => p.id === pendingBooking.projectId)?.name}</strong>
+          {" from "}{pendingBooking.beam}, week {weeks[pendingBooking.week].label} ({weeks[pendingBooking.week].date})?
+          {" "}The project stays in the dashboard and keeps its other bookings.
+        </ConfirmationDialog>
+      )}
       <p role="status" className="plan-status">
         {message}
       </p>
       {cycle.start && (
-        <div className="schedule-layout">
-          {mobile ? (
-            <aside className="mobile-workload" aria-label="Active projects">
-              <p>
-                <strong>{toSchedule.length} to schedule</strong> ·{" "}
-                {scheduled.length} scheduled
-              </p>
-              {scheduledList}
-            </aside>
-          ) : (
-            <aside className="plan-panel project-palette">
-              <h2>
-                Active projects <span className="count">{active.length}</span>
-              </h2>
-              <fieldset className="palette-sort">
-                <legend>Sort by</legend>
-                <div className="sort-options">
-                  {[
-                    ["flag", `Flagged for ${cycleName}`],
-                    ["priority", "Priority"],
-                  ].map(([value, label]) => (
-                    <label key={value}>
-                      <input
-                        className="sr-only"
-                        type="radio"
-                        name="project-sort"
-                        value={value}
-                        checked={sort === value}
-                        onChange={() => setSort(value)}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+        <div className="schedule-layout" onDragEnd={() => {
+          setBookingAction(action => action?.kind === "drag" ? null : action);
+        }}>
+          {!mobile && (
+            <aside
+              className="plan-panel project-palette"
+              onDragOver={event => {
+                if (draggingBooking && event.dataTransfer.types.includes(dragType)) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                }
+              }}
+              onDrop={event => {
+                if (!draggingBooking || !event.dataTransfer.types.includes(dragType)) return;
+                event.preventDefault();
+                startBookingAction("drop", actionEntry.id);
+              }}
+            >
+              {draggingBooking && <span className="unschedule-drop-hint">Drop here to unschedule</span>}
+              <div className="palette-heading">
+                <h2>
+                  Active projects <span className="count">{active.length}</span>
+                </h2>
+                <fieldset className="palette-sort">
+                  <legend>Sort by</legend>
+                  <div className="sort-options">
+                    {[
+                      ["flag", `Flagged for ${cycleName}`],
+                      ["priority", "Priority"],
+                    ].map(([value, label]) => (
+                      <label key={value}>
+                        <input
+                          className="sr-only"
+                          type="radio"
+                          name="project-sort"
+                          value={value}
+                          checked={sort === value}
+                          onChange={() => setSort(value)}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
               <div
                 className="palette-project-list"
                 role="region"
                 aria-label="Active project list"
-                tabIndex={0}
               >
                 <section className="unscheduled-projects">
                   <h3>
@@ -1061,12 +1168,18 @@ function Schedule({
                     </p>
                   )}
                 </section>
-                {scheduledList}
+                {scheduled.length > 0 && (
+                  <details className="scheduled-projects">
+                    <summary>Scheduled ({scheduled.length})</summary>
+                    {scheduledCards}
+                  </details>
+                )}
               </div>
             </aside>
           )}
           <BeamScheduleTable
             key={cycleName + "/" + schedule.id}
+            pinnedControls={pinnedControls}
             mobile={mobile}
             toSchedule={toSchedule}
             scheduled={scheduled}
@@ -1084,8 +1197,22 @@ function Schedule({
               place,
               editOpen,
             }}
+            from={validScope ? params.get("from") : null}
+            to={validScope ? params.get("to") : null}
+            restore={restore}
+            onLink={(from, to) => navigate({
+              cycle: cycleName,
+              schedule: schedule.id,
+              beam,
+              ...(from && { from }),
+              ...(to && to !== from && { to }),
+            })}
             edit={edit}
-            remove={remove}
+            onUnschedule={id => startBookingAction("confirm", id)}
+            onBookingDragStart={(event, item) => {
+              writeBookingDrag(event, item);
+              startBookingAction("drag", item.entryId);
+            }}
           />
         </div>
       )}
@@ -1097,11 +1224,11 @@ export default function CyclePlanner({
   support,
   detectors,
   scheduleView,
+  scheduleLocation,
   projects,
   cycles,
   setCycles,
   updatePlanning,
-  updateCycleReferences,
 }) {
   function createCycle(name, calendar) {
     setCycles((items) => [...items, newCycle(name, calendar)]);
@@ -1113,8 +1240,9 @@ export default function CyclePlanner({
     trigger.current = element;
     setEditingId(id);
   }
-  function closeEditor() {
+  function closeEditor(restoreFocus = true) {
     setEditingId(null);
+    if (!restoreFocus) return;
     requestAnimationFrame(() =>
       (trigger.current?.isConnected
         ? trigger.current
@@ -1124,24 +1252,10 @@ export default function CyclePlanner({
   }
   const mobile = useSyncExternalStore(watchWidth, () => compact.matches);
   return (
-    <div className="cycle-planner">
-      <a className="back-link" href={scheduleView ? "#/planner" : "#/"}>
-        ‹ &nbsp; Back to {scheduleView ? "cycle planner" : "projects"}
-      </a>
-      <div className="eyebrow">
-        {scheduleView ? "Beamtime Cycle Planner" : "MSN-C"}
-      </div>
-      <h1>{scheduleView ? "Schedule Planner" : "Beamtime Cycle Planner"}</h1>
-      <p className="page-subtitle">
-        {scheduleView
-          ? mobile
-            ? "Choose a beamline, then tap Add project in the week you want."
-            : "Drag a project into a week, or choose Add project in that week."
-          : "Set project priorities and choose a CHESS run cycle to plan."}
-      </p>
+    <div className={scheduleView ? "cycle-planner" : "cycle-planner centered-page"}>
       {scheduleView ? (
         <Schedule
-          createCycle={createCycle}
+          scheduleLocation={scheduleLocation}
           support={support}
           detectors={detectors}
           updatePlanning={updatePlanning}
@@ -1151,15 +1265,17 @@ export default function CyclePlanner({
             setCycles,
             mobile,
             openEditor,
-            updateCycleReferences,
           }}
         />
       ) : (
-        <PriorityBoard
-          createCycle={createCycle}
-          projects={projects.filter((p) => p.active)}
-          {...{ cycles, updatePlanning, openEditor }}
-        />
+        <>
+          <PageHeading>Beamtime Cycle Planner</PageHeading>
+          <PriorityBoard
+            createCycle={createCycle}
+            projects={projects.filter((p) => p.active)}
+            {...{ cycles, updatePlanning, openEditor }}
+          />
+        </>
       )}
       {project && (
         <PlannerProjectEditor

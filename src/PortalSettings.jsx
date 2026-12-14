@@ -1,3 +1,4 @@
+import PageHeading from "./PageHeading.jsx";
 import React, { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { supportList, detectorList } from "./portalLists.js";
@@ -74,7 +75,7 @@ function ResourceList({ config, items, updateItems }) {
               Rename
             </button>
             <button
-              className="text-action"
+              className="text-action destructive"
               aria-label={"Remove " + item.name}
               onClick={() => {
                 updateItems(
@@ -135,51 +136,20 @@ export default function PortalSettings({
   support,
   detectors,
   admin,
-  importFile,
 }) {
-  const [importError, setImportError] = useState("");
   return (
-    <>
-      <a className="back-link" href="#/">
-        ‹ &nbsp; Back to projects
-      </a>
-      <h1>Laboratory settings</h1>
-      {admin ? (
+    <section className="portal-settings centered-page">
+      <PageHeading>Laboratory settings</PageHeading>
+      {admin && (support.canManage || detectors.canManage) ? (
         <div className="portal-lists">
-          {support.canManageSupport && <ResourceList config={supportList} {...support} />}
-          <ResourceList config={detectorList} {...detectors} />
-          <details className="resource-list">
-            <summary>Import a previous browser’s data</summary>
-            <p>
-              Choose a CHESS browser export to review its records before
-              importing.
-            </p>
-            <input
-              type="file"
-              accept=".json,application/json"
-              aria-label="Choose browser export"
-              onChange={async (event) => {
-                const file = event.target.files[0];
-                event.target.value = "";
-                if (!file) return;
-                try {
-                  setImportError("");
-                  await importFile(file);
-                } catch {
-                  setImportError(
-                    "Could not read this dashboard export. Check the file and wait for any pending saves.",
-                  );
-                }
-              }}
-            />
-            {importError && <p role="alert">{importError}</p>}
-          </details>
+          {support.canManage && <ResourceList config={supportList} {...support} />}
+          {detectors.canManage && <ResourceList config={detectorList} {...detectors} />}
         </div>
       ) : (
         <p className="page-subtitle">
           Laboratory settings are managed by the administrator.
         </p>
       )}
-    </>
+    </section>
   );
 }

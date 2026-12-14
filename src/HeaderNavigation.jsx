@@ -47,7 +47,7 @@ export default function HeaderNavigation({ route }) {
       <nav
         ref={menu}
         id="site-navigation"
-        className="site-navigation"
+        className={compact ? "site-navigation dropdown-menu" : "site-navigation"}
         aria-label="Main navigation"
         popover={compact ? "auto" : undefined}
       >

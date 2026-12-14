@@ -24,19 +24,6 @@ To stop the database while retaining its data, run `docker compose --env-file .e
 
 On the first visit from a browser with saved dashboard records, choose **Import browser data** to review and use those records, or **Use database** to keep the shared workspace. The import preserves the browser copy. In an existing workspace it adds missing records. Replacing overlapping records requires selecting the replacement option. Projects match by project number, cycles by name, and laboratory resources by ID.
 
-Browser storage belongs to its original origin and browser profile. For a move from GitHub Pages or another hostname, open the old dashboard in that profile and run this in its browser console to download its dashboard records:
-
-```js
-const keys = ["cornell-chess-pages-workspace-v1", "cornell-chess-projects-v2", "cornell-chess-projects-v1", "cornell-chess-cycle-planner-v1", "cornell-chess-support-roster-v1", "cornell-chess-detectors-v1"];
-const records = Object.fromEntries(keys.filter(k => localStorage.getItem(k) !== null).map(k => [k, localStorage.getItem(k)]));
-const link = document.createElement("a");
-link.href = URL.createObjectURL(new Blob([JSON.stringify(records)], {type: "application/json"}));
-link.download = "chess-browser-export.json";
-link.click();
-```
-
-On the new dashboard, open **Laboratory settings → Import a previous browser’s data** and select the file. Treat it as a copy of the project data. The same importer accepts the **Download edits** file from a revision conflict. Review overlaps before applying a recovery file.
-
 ## Private deployment
 
 | Environment | Trigger | Server-side database configuration |
@@ -50,8 +37,10 @@ The workflow tests and builds the app on GitHub-hosted runners. Once private dep
 1. Provision a MongoDB replica set or sharded cluster reachable from the application host. Grant the application user `readWrite` on its own database. Use separate databases and credentials for staging and production. Configure backups and test restoring them. For a consistent backup across collections, use a replica-set snapshot or pause portal writes while making the backup.
 2. Create the two GitHub environments with deployment branch restrictions. Set each environment’s `MONGODB_URI` to a URI with an explicit database name, such as `mongodb+srv://USER:PASSWORD@CLUSTER/chess_portal?authSource=admin`. Percent-encode credentials. The deployed driver requires TLS. For an internal CA, mount the CA certificate into the app container and set `tlsCAFile` in the URI.
 3. Register a dedicated Linux runner with Docker Compose on each application host. Use the labels `portal-staging` and `portal-production` respectively. Restrict runners and deploy branches to trusted code and configure environment approvals as appropriate.
-4. Put an authenticated HTTPS reverse proxy in front of the application. Forward the full base path, preserve the Host header, strip client-supplied `X-Forwarded-User`, and set that header from the authenticated session. Restrict access to authorized portal editors. Set the GitHub environment variable `KELLY_PROXY_USER` to Kelly Nygren’s exact authenticated proxy login to grant her support roster editing rights. With that variable unset, deployed support rosters are read-only. The loopback development server uses Kelly’s profile. Keep the application port private to the trusted proxy. Compose publishes it on loopback port 3100 by default. Set the environment variable `PORTAL_PORT` in GitHub if the host needs another port.
+4. Put an authenticated HTTPS reverse proxy in front of the application. Forward the full base path, preserve the Host header, strip client-supplied `X-Forwarded-User`, and set that header from the authenticated session. Restrict access to authorized portal editors. Set the GitHub environment variable `KELLY_PROXY_USER` to Kelly Nygren’s exact authenticated proxy login to grant her editing rights for the support roster and detector list. With that variable unset, both lists are read-only on the server. The loopback development server uses Kelly’s profile. Keep the application port private to the trusted proxy. Compose publishes it on loopback port 3100 by default. Set the environment variable `PORTAL_PORT` in GitHub if the host needs another port.
 5. Set the **repository variable** `PRIVATE_DEPLOY_ENABLED=true` when the hosts, secrets, and proxy are ready. A push to a mapped branch or a manual workflow run on that branch deploys the corresponding environment. Compose waits for the application’s `/healthz` database check.
+
+The [UI inventory](docs/ui-inventory.md) lists the controls on each dashboard screen and their shared styles.
 
 ## Verification
 

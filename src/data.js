@@ -12,6 +12,20 @@ export const scientists = [
 // The current user is the local demo profile until authentication is connected.
 export const currentUser = scientists[0];
 
+export function sameTeamName(left, right) {
+  const normalize = name => name.trim().replace(/\s+/g, " ").toLowerCase();
+  return normalize(left) === normalize(right);
+}
+
+export function withPrimaryScientist(project) {
+  const scientist = scientists.find(person => person.id === project.primaryScientist);
+  const members = project.teamMembers ?? [];
+  if (!scientist || members.some(member => typeof member?.fullName === "string" && sameTeamName(member.fullName, scientist.name))) return project;
+
+  const id = members.some(member => member?.id === scientist.id) ? crypto.randomUUID() : scientist.id;
+  return { ...project, teamMembers: [...members, { id, fullName: scientist.name, company: "" }] };
+}
+
 export function matchesProjectSearch(project, query) {
   const scientist = scientists.find(
     (person) => person.id === project.primaryScientist,
@@ -49,14 +63,14 @@ export function getNextProjectNumber(projects) {
   return next;
 }
 
-export function getProjectNumberError(value, projects) {
+export function getProjectNumberError(value, projects, currentId) {
   const trimmed = value.trim();
-  if (!trimmed) return "";
+  if (!trimmed) return currentId === undefined ? "" : "Enter an MSN-C project number.";
   const number = Number(trimmed);
   if (!/^\d+$/.test(trimmed) || !Number.isSafeInteger(number) || number < 1) {
     return "Enter a positive whole number no greater than 9007199254740991.";
   }
-  if (projects.some((project) => project.id === number)) {
+  if (number !== currentId && projects.some((project) => project.id === number)) {
     return `Project number ${number} is already in use. Choose another number.`;
   }
   return "";
@@ -93,6 +107,28 @@ export function isMilestoneComplete(project, index) {
     ? project.stage >= 6 &&
         (project.primaryAnalysisComplete ?? project.stage >= 7)
     : index <= project.stage;
+}
+
+export function projectWorkflowProgress(project) {
+  const additional = project.beamtimes ?? [];
+  const beamStart = milestones.indexOf(beamtimeMilestones[0]);
+  const completed = milestones.map((_, index) => isMilestoneComplete(project, index));
+  const deliveryStart = beamStart + beamtimeMilestones.length;
+  const phases = [
+    { label: "Setup", done: completed.slice(0, beamStart).filter(Boolean).length, total: beamStart },
+    {
+      label: "Beamtimes",
+      done: completed.slice(beamStart, deliveryStart).filter(Boolean).length
+        + additional.reduce((sum, beamtime) => sum + beamtime.stage + 1, 0),
+      total: beamtimeMilestones.length * (1 + additional.length),
+    },
+    { label: "Delivery", done: completed.slice(deliveryStart).filter(Boolean).length, total: milestones.length - deliveryStart },
+  ];
+  return {
+    phases,
+    done: phases.reduce((sum, phase) => sum + phase.done, 0),
+    total: phases.reduce((sum, phase) => sum + phase.total, 0),
+  };
 }
 
 export function canToggleMilestone(project, index) {
@@ -197,7 +233,7 @@ export const initialProjects = [
     updated: "2026-03-26",
     protected: true,
   },
-].map((project) => ({
+].map((project) => withPrimaryScientist({
   ...project,
   priority:
     { 845: "High", 843: "Medium", 844: "Low" }[project.id] ?? "Unassigned",
@@ -319,7 +355,7 @@ export function loadProjects(storage = localStorage) {
             stage: beamtimeStage,
           };
         });
-      return {
+      return withPrimaryScientist({
         ...project,
         workflowVersion: 3,
         teamMembers,
@@ -355,7 +391,7 @@ export function loadProjects(storage = localStorage) {
             : project.isNew
               ? ""
               : "Ricardo Perez",
-      };
+      });
     });
   throw new Error("Invalid saved projects");
 }

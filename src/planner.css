@@ -1,6 +1,3 @@
-.cycle-planner .page-subtitle {
-  margin-bottom: 24px;
-}
 .cycle-planner a {
   text-decoration: none;
 }
@@ -19,16 +16,17 @@
   margin: 0 0 14px;
 }
 .priority-layout {
+  margin-block-start: 16px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 19%);
-  gap: 26px;
+  grid-template-columns: minmax(0, 1fr) 12rem;
+  gap: 18px;
   align-items: start;
 }
 .priority-layout aside > .button {
   width: 100%;
 }
 .priority-layout aside > p,
-.cycle-controls label,
+.cycle-controls,
 .palette-sort legend,
 .cycle-form label {
   color: var(--muted);
@@ -39,10 +37,7 @@
 }
 .priority-grid {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(122px, 15%) minmax(
-      140px,
-      22%
-    );
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) minmax(7rem, .9fr) minmax(9rem, 1.35fr);
   gap: 12px;
   align-items: center;
 }
@@ -70,9 +65,11 @@
   margin: 12px 0 5px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
 }
 .priority-heading small {
+  font-size: 12px;
+  font-weight: 400;
   color: var(--muted);
 }
 .priority-row {
@@ -102,13 +99,14 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
-.priority-row .project-chip small {
-  float: right;
-  margin-left: 8px;
+.priority-contact {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--control-font);
+  overflow-wrap: anywhere;
 }
 .cycle-planner select,
-.cycle-planner input,
-.cycle-form > label input {
+.cycle-planner input {
   max-width: 100%;
   min-width: 0;
   border-radius: 8px;
@@ -119,17 +117,13 @@
   font: inherit;
   font-size: 14px;
 }
-.cycle-tags,
-.cycle-controls,
-.scenario-tabs {
+.cycle-tags {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
-.cycle-tags button,
-.cycle-tags .add-tag,
-.add-scenario {
+.cycle-tag {
   background: var(--purple-soft);
   color: var(--purple);
   border: 1px solid var(--accent-border);
@@ -137,32 +131,61 @@
   border-radius: 14px;
   font-size: 12px;
 }
-.cycle-tags .add-tag,
-.scenario-tabs .add-scenario {
-  border-style: dashed;
-  background: transparent;
-}
 .cycle-tags .add-tag {
-  display: inline-flex;
-  align-items: center;
-  align-content: center;
-  line-height: 1.25;
   white-space: nowrap;
-  --chevron-inset: 8px;
-  --chevron-size: 12px;
 }
-.scenario-tabs {
-  margin-bottom: 18px;
+@supports (position-area: bottom) {
+  .available-cycles {
+    position-anchor: auto;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    inset: auto;
+    margin: 4px 0;
+    justify-self: start;
+  }
+}
+.schedule-toolbar {
   border-bottom: 1px solid var(--border);
 }
-.scenario-tabs button {
+.scenario-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 2px;
+  min-width: 0;
+}
+.schedule-tab-strip {
+  display: flex;
+  align-items: end;
+  align-self: end;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) var(--surface-muted);
+}
+.schedule-tab {
+  position: relative;
+  flex: none;
+  max-width: min(18rem, 100%);
+}
+.schedule-tab button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 14px;
   padding: 9px 14px;
 }
-.scenario-tabs button[aria-current] {
+.schedule-tab :focus-visible {
+  outline-offset: -3px;
+}
+.schedule-tab button[aria-current] {
   color: var(--text);
   border: 1px solid var(--border);
   border-top: 2px solid var(--action);
@@ -170,96 +193,83 @@
   background: var(--surface);
 }
 .scenario-tabs .add-scenario {
-  color: var(--purple);
-  border-radius: 7px;
-  padding: 5px 12px;
+  flex: none;
+  width: var(--control-height);
+  padding: 0;
+}
+.schedule-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.schedule-header h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  letter-spacing: -0.03em;
 }
 .cycle-controls {
-  margin: 12px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
-  align-items: flex-end;
+  min-width: 0;
+  max-width: 50%;
 }
-.cycle-controls select,
 .cycle-form input {
   display: block;
   margin-top: 5px;
 }
-.cycle-controls select {
-  field-sizing: content;
-  width: auto;
+.cycle-controls .select-width-label {
   min-width: 7rem;
-  max-width: 100%;
 }
-.cycle-controls label {
-  min-width: 0;
-  max-width: min(17rem, 100%);
+.cycle-controls select {
+  justify-content: safe center;
+  text-align: center;
 }
-.cycle-action-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  font: inherit;
+:is(.cycle-controls, .mobile-schedules) .select-width {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+:is(.cycle-controls, .mobile-schedules) select {
+  min-height: var(--control-height);
+  border-radius: var(--control-radius);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cycle-planner .select-width-label {
+  padding-inline: 11px calc(var(--chevron-inset) + var(--chevron-size) + 9px);
   font-size: 14px;
-  cursor: pointer;
-  anchor-name: --cycle-actions;
-  min-height: 38px;
-  padding: 6px var(--chevron-inset) 6px 8px;
-  background: transparent;
-  border-radius: 7px;
 }
-.cycle-action-trigger:has(+ .cycle-action-list:popover-open) svg {
-  transform: rotate(180deg);
+.schedule-actions-trigger {
+  anchor-name: --schedule-actions;
 }
-.cycle-action-trigger:hover,
-.planner-action-list button:hover,
-.planner-action-list button:focus-visible {
-  background: var(--surface-hover);
+.scenario-tabs .schedule-actions-trigger {
+  flex: none;
+  margin-inline-start: auto;
 }
-.planner-action-list {
-  padding: 5px;
-  min-width: 150px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--menu-shadow);
+.scenario-tabs .schedule-actions-trigger svg {
+  transform: rotate(90deg);
+}
+.scenario-tabs .schedule-actions-trigger:has(+ :popover-open) svg {
+  transform: rotate(-90deg);
+}
+.schedule-toolbar .button:has(+ :popover-open) {
+  color: var(--purple);
+  border-color: var(--accent-border);
+  background: var(--purple-soft);
 }
 @supports (position-area: bottom) {
-  .cycle-action-list {
-    position-anchor: --cycle-actions;
-    position-area: bottom span-right;
+  .schedule-action-list {
+    position-anchor: --schedule-actions;
+    position-area: bottom span-left;
     position-try-fallbacks: flip-inline, flip-block;
     inset: auto;
     margin: 4px 0;
-    justify-self: start;
+    justify-self: end;
   }
-}
-.planner-action-list button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 8px 12px;
-  font: inherit;
-  font-size: 14px;
-  color: var(--text);
-  background: transparent;
-  border-radius: var(--control-radius);
-}
-.planner-action-list button.danger {
-  color: var(--danger);
-}
-.alternative-actions {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.text-action {
-  background: none;
-  color: var(--purple);
-  padding: 6px;
-  font: inherit;
-  font-size: 13px;
 }
 .plan-status {
   position: fixed;
@@ -281,7 +291,19 @@
   background: var(--surface);
   box-shadow: 0 4px 16px var(--shadow);
 }
+.plan-status.undo-notice {
+  top: calc(var(--site-header-height) + 8px);
+  bottom: auto;
+}
+.schedule-pinned-controls {
+  position: sticky;
+  top: var(--site-header-height);
+  z-index: 6;
+  padding-bottom: 8px;
+  background: var(--background);
+}
 .schedule-layout {
+  --schedule-sticky-top: calc(var(--site-header-height) + var(--schedule-controls-height, 0px));
   display: grid;
   grid-template-columns: minmax(170px, 18%) minmax(0, 1fr);
   align-items: start;
@@ -289,22 +311,41 @@
 }
 .project-palette {
   position: sticky;
-  top: calc(var(--site-header-height) + 12px);
-  max-height: calc(100dvh - var(--site-header-height) - 24px);
+  /* A tall list follows the page until its last project is in view. */
+  top: min(var(--schedule-sticky-top), calc(100dvh - var(--palette-height, 0px) - 8px));
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 7px;
   padding: 12px;
 }
+.palette-heading {
+  position: sticky;
+  top: var(--schedule-sticky-top);
+  z-index: 1;
+  background: var(--surface);
+  padding-block: 5px;
+  margin-block: -5px;
+}
 .palette-project-list {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  padding: 3px;
-  margin: -3px;
+  min-width: 0;
 }
 .project-palette h2 {
   margin-bottom: 5px;
+}
+.unschedule-drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 2px dashed var(--action);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  color: var(--text);
+  font-size: var(--control-font);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
 }
 .palette-sort {
   min-width: 0;
@@ -316,7 +357,8 @@
   margin-bottom: 6px;
   padding: 0;
 }
-.sort-options {
+.sort-options,
+.beam-selector {
   display: inline-flex;
   max-width: 100%;
   border: 1px solid var(--border-strong);
@@ -331,19 +373,24 @@
 .sort-options label + label {
   border-left: 1px solid var(--border-strong);
 }
-.sort-options span {
+.sort-options span,
+.beam-selector button {
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-height: var(--compact-action-height);
   padding: 4px 7px;
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+  background: var(--surface);
   color: var(--text-secondary);
+  font-size: var(--control-font);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
-.sort-options input:checked + span {
-  color: var(--purple);
-  background: var(--purple-soft);
-  font-weight: 700;
+.sort-options input:checked + span,
+.beam-selector [aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--action);
+  font-weight: 650;
 }
 .sort-options input:focus-visible + span {
   outline: 2px solid var(--focus);
@@ -403,62 +450,35 @@
   color: var(--purple);
 }
 .beam-selector {
-  width: 220px;
-  margin-bottom: 12px;
-  display: flex;
-  gap: 4px;
-  background: var(--surface);
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  width: 160px;
 }
 .beam-selector button {
   flex: 1;
-  min-height: 36px;
-  cursor: pointer;
-  font-weight: 650;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
 }
-.beam-selector [aria-pressed="true"] {
-  background: var(--action);
-  color: var(--on-accent);
+.beam-selector button + button {
+  border-inline-start: 1px solid var(--border-strong);
 }
 .beam-table-heading {
+  position: sticky;
+  top: var(--schedule-sticky-top);
+  z-index: 4;
+  background: var(--surface);
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.beam-table-heading .beam-selector {
-  width: 160px;
-  margin: 0;
-  padding: 2px;
-}
-.beam-table-heading button {
-  min-height: 28px;
-}
-.beam-table-heading h2 {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
 }
 .beam-panel {
   padding: 0;
   overflow: clip;
 }
-.beam-table-heading {
-  padding: 14px 18px;
-  margin: 0;
-}
 .schedule-table-scroll {
-  --week-width: 6rem;
+  --week-width: 5rem;
   scroll-padding-inline-start: var(--week-width);
   max-width: 100%;
-  max-height: 74dvh;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-color: var(--border-strong) var(--surface-muted);
 }
 .schedule-table-scroll:focus-visible {
@@ -467,31 +487,41 @@
 }
 .beam-schedule {
   width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
+  overflow: clip;
   border-collapse: separate;
   border-spacing: 0;
   --field-height: 36px;
+  --field-font-size: 0.8125rem;
+  --field-inset: 9px;
 }
-.beam-schedule col {
-  width: 10rem;
+.beam-schedule thead th[data-field="Week"] {
+  min-width: var(--week-width);
 }
-.beam-schedule .week-column {
-  width: var(--week-width);
+.beam-schedule thead th[data-field="Date"] {
+  min-width: 5.75rem;
 }
-.beam-schedule .date-column {
-  width: 7rem;
+.beam-schedule thead th[data-field="Project"] {
+  min-width: 15rem;
+  width: auto;
 }
-.beam-schedule .project-column {
-  width: 16rem;
+.beam-schedule thead th[data-field="DCM/ML"] {
+  min-width: 5rem;
 }
-.beam-schedule col[data-field="Sample Status"] {
-  width: 16rem;
+.beam-schedule thead th[data-field="PI/Point Person"] {
+  min-width: calc(13 * var(--field-font-size));
 }
-.beam-schedule col[data-field$="CHESS Support"] {
-  width: 12rem;
+.beam-schedule thead th[data-field="BTR Name"] {
+  min-width: calc(12 * var(--field-font-size));
+}
+.beam-schedule thead th[data-field="Staging"] {
+  min-width: calc(10 * var(--field-font-size));
+}
+.beam-schedule thead th[data-field$="CHESS Support"] {
+  white-space: nowrap;
 }
 .beam-schedule tr > :is(td, th) {
-  padding: 8px;
+  padding: 8px 5px;
   height: auto;
   border: 0;
   border-top: 1px solid var(--border);
@@ -501,18 +531,50 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
-.beam-schedule thead th {
-  position: sticky;
-  top: 0;
+.beam-schedule thead {
+  position: relative;
   z-index: 2;
-  padding-block: 10px;
+}
+.beam-schedule thead th {
+  width: 1px;
+  overflow-wrap: normal;
+  position: sticky;
+  z-index: 2;
+  padding-block: 6px;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.25;
   background: var(--surface-raised);
   color: var(--text-secondary);
   font-weight: 600;
   box-shadow: 0 1px var(--border);
 }
+/* Give each dropdown column its options' intrinsic width, once per table. */
+.schedule-option-measure {
+  display: block;
+  inline-size: max-content;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  padding-inline: var(--field-inset) var(--select-end-padding);
+  border-inline: 1px solid transparent;
+  font-size: var(--field-font-size);
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+.schedule-option-measure > span {
+  display: block;
+}
+.booking-field .planner-choice-select {
+  grid-template-columns: minmax(max-content, 1fr);
+  white-space: nowrap;
+}
 .beam-schedule tbody tr {
   cursor: default;
+}
+.beam-schedule :is(tr, button, select, textarea, [tabindex]) {
+  scroll-margin-block-start: calc(var(--schedule-controls-height, 0px) + var(--schedule-heading-height, 0px));
 }
 .beam-schedule thead th:first-child {
   inset-inline-start: 0;
@@ -546,35 +608,61 @@
   vertical-align: middle;
   font-size: 14px;
 }
-.agenda-week[data-drag-over] .schedule-project-cell {
+.agenda-week[data-drop-empty] .schedule-project-cell {
   background: var(--purple-soft);
   box-shadow: inset 0 0 0 2px var(--action);
+}
+.agenda-week tr[data-drop-before] > td:not(.week-date) {
+  box-shadow: inset 0 3px var(--action);
+}
+.agenda-week tr[data-drop-after] > td:not(.week-date) {
+  box-shadow: inset 0 -3px var(--action);
 }
 .agenda-placement {
   text-align: right;
 }
-.agenda-placement + .booking-card {
+.agenda-placement + .booking-item,
+.booking-item + .move-booking {
   margin-top: 6px;
 }
-.booking-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+.booking-item {
+  --unschedule-width: 5rem;
+  position: relative;
 }
-.booking-controls .remove-booking {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
-  padding-inline: 10px;
+.booking-item .booking-card strong {
+  padding-inline-end: var(--unschedule-width);
+  min-height: calc(var(--compact-action-height) - 7px);
+}
+.unschedule-booking {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: var(--unschedule-width);
+  height: var(--compact-action-height);
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.unschedule-booking:hover,
+.unschedule-booking:focus-visible {
+  color: var(--text);
+  background: var(--surface-hover);
 }
 .booking-field .planner-note,
 .booking-field .planner-choice-select {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--field-font-size);
 }
 .booking-field :is(textarea, .note-measure, .planner-choice-select) {
   min-height: var(--field-height);
-  padding: 7px 9px;
+  padding: 7px var(--field-inset);
 }
 .booking-field .planner-note textarea {
   border-radius: 6px;
@@ -601,9 +689,6 @@
   height: 100%;
   opacity: 0;
   cursor: pointer;
-}
-.place-project:focus-within {
-  outline: 2px solid var(--focus);
 }
 .place-project:hover,
 button.place-project {
@@ -662,6 +747,26 @@ button.place-project {
     flex-wrap: wrap;
   }
 }
+@media (min-width: 781px) and (max-width: 1100px) {
+  .priority-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .priority-layout aside {
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .priority-layout aside > .button {
+    width: auto;
+    margin: 0;
+  }
+  .priority-layout aside > p {
+    order: 1;
+    margin: 0;
+  }
+}
 @media (max-width: 780px) {
   .priority-layout,
   .schedule-layout {
@@ -690,13 +795,17 @@ button.place-project {
     padding: 0;
     font-size: 16px;
   }
-  .priority-row .project-chip small {
-    display: block;
-    float: none;
-    margin: 3px 0 0;
+  .priority-contact {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .priority-contact .phone-label {
+    width: auto;
   }
   .phone-label,
-  .mobile-schedules label {
+  .mobile-schedules label,
+  .schedule-toolbar .cycle-controls {
     display: block;
     font-size: 14px;
     color: var(--text-secondary);
@@ -714,80 +823,70 @@ button.place-project {
   .priority-layout aside > p {
     display: none;
   }
-  .cycle-planner :is(button, select, input, .button) {
-    min-height: 44px;
+  :where(.cycle-planner) :where(button, select, input, .button) {
+    min-height: var(--control-height);
   }
   .cycle-planner select,
   .cycle-planner input,
-  .cycle-form > label input {
+  .cycle-planner .select-width-label {
     font-size: 16px;
   }
-  .cycle-tags button {
+  .cycle-tag {
     font-size: 14px;
+  }
+  .schedule-toolbar {
+    display: grid;
+    grid-template-columns: fit-content(38%) minmax(0, 1fr);
+    align-items: end;
+    gap: 8px;
+    padding-bottom: 6px;
+  }
+  .schedule-toolbar .cycle-controls {
+    max-width: 100%;
   }
   .mobile-schedules {
     display: grid;
     grid-template-columns: minmax(0, max-content) 44px;
-    justify-content: start;
     align-items: end;
     gap: 8px;
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-    border-bottom: 1px solid var(--border);
+    min-width: 0;
   }
   .mobile-schedules label {
     min-width: 0;
-    max-width: 19rem;
   }
-  .mobile-schedules select {
-    display: block;
-    field-sizing: content;
-    min-width: 9rem;
-    max-width: 100%;
+  .schedule-toolbar .select-width {
+    display: grid;
     margin-top: 4px;
   }
-  .schedule-actions-trigger {
-    anchor-name: --schedule-actions;
+  .schedule-toolbar :is(select, .schedule-name-input, .schedule-actions-trigger) {
+    min-height: 44px;
+  }
+  .mobile-schedules .schedule-actions-trigger {
     width: 44px;
     padding: 0;
-  }
-  .schedule-actions-trigger:has(+ :popover-open) {
-    color: var(--purple);
-    border-color: var(--accent-border);
-    background: var(--purple-soft);
-  }
-  .schedule-action-list {
-    max-width: calc(100vw - 24px);
-  }
-  .schedule-action-list .danger {
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-  }
-  @supports (position-area: bottom) {
-    .schedule-action-list {
-      position-anchor: --schedule-actions;
-      position-area: bottom span-left;
-      justify-self: end;
-      position-try-fallbacks: flip-block;
-      inset: auto;
-      margin: 4px 0;
-    }
-  }
-  .cycle-controls {
-    flex-wrap: nowrap;
-  }
-  .cycle-action-trigger {
-    flex-shrink: 0;
   }
   .cycle-form input {
     width: 100%;
   }
-  .mobile-workload .scheduled-projects {
-    margin-top: 6px;
+  .mobile-workload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+  }
+  .mobile-scheduled-toggle {
+    color: var(--status-active-text);
+  }
+  .mobile-scheduled-toggle[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .mobile-scheduled-bookings {
+    margin-block-end: 8px;
+    scroll-margin-block-start: var(--schedule-controls-height);
   }
   .beam-table-heading {
     padding: 10px 14px;
-    flex-wrap: wrap;
   }
   .cycle-planner .move-booking {
     width: 6.8rem;
@@ -799,9 +898,7 @@ button.place-project {
   }
   .beam-schedule {
     --field-height: 44px;
-  }
-  .booking-field :is(.planner-note, .planner-choice-select) {
-    font-size: 16px;
+    --field-font-size: 1rem;
   }
 }
 
@@ -821,7 +918,7 @@ button.place-project {
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
-.support-staff-dialog:modal {
+.planner-resource-dialog:modal {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -855,9 +952,6 @@ button.place-project {
 }
 .cycle-form #cycle-week-help {
   margin-top: -10px;
-}
-.cycle-dialog .cycle-form [role="alert"] {
-  color: var(--danger);
 }
 @media (max-width: 500px) {
   .cycle-form {
@@ -903,11 +997,72 @@ button.place-project {
   accent-color: var(--action);
 }
 
-@media (min-width: 1001px) {
-  body:has(.planner-project-editor) .app-shell > main {
-    width: calc(100% - 480px);
-    margin-left: 0;
-    margin-right: 480px;
+.team-sidebar.planner-project-editor {
+  inset: calc(var(--site-header-height) + 12px) 12px auto auto;
+  width: min(23rem, calc(100% - 24px));
+  height: auto;
+  max-height: calc(100dvh - var(--site-header-height) - 24px);
+}
+.planner-project-editor .team-sidebar-header {
+  padding: 12px 16px;
+}
+.editor-project-links,
+.workflow-preview-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.editor-project-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--purple);
+  text-underline-offset: 3px;
+}
+.workflow-preview {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.workflow-preview-heading {
+  justify-content: space-between;
+}
+.workflow-preview-heading h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.workflow-preview-heading span,
+.workflow-phases span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.workflow-phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.workflow-phases progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 3px;
+  accent-color: var(--action);
+}
+.planner-project-editor .editor-actions {
+  flex: none;
+  margin: 0;
+  padding: 12px 16px;
+}
+@media (max-width: 1000px) {
+  dialog.planner-project-editor:modal {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: min(100%, 32rem);
+    max-height: min(85dvh, 44rem);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }
 .planner-project-editor form,
@@ -922,30 +1077,8 @@ button.place-project {
   font-size: 14px;
   color: var(--text-secondary);
 }
-.planner-project-editor :is(input, textarea, select) {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--input);
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-}
 .planner-project-editor textarea {
   resize: vertical;
-}
-#planner-id-error {
-  color: var(--danger);
-}
-.schedule-tab {
-  position: relative;
-  max-width: 100%;
-}
-.schedule-tab button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
 .schedule-tab .schedule-name-input {
   position: absolute;
@@ -958,12 +1091,9 @@ button.place-project {
   margin-top: 4px;
 }
 
-select.priority-select,
-.priority-select option {
+select.priority-select {
   background-color: color-mix(in srgb, var(--priority) 12%, var(--input));
   color: color-mix(in srgb, var(--priority) 55%, var(--text));
-}
-select.priority-select {
   border-inline-start: 4px solid var(--priority);
   font-weight: 600;
 }
@@ -990,11 +1120,9 @@ select.priority-select {
   inset: 0;
   width: 100%;
   height: 100%;
+  min-height: 0;
   opacity: 0;
   cursor: pointer;
-}
-.planner-choice-select:focus-within {
-  outline: 2px solid var(--focus);
 }
 .booking-sample-status {
   display: grid;
@@ -1002,19 +1130,13 @@ select.priority-select {
   min-width: 0;
   gap: 4px;
 }
-.booking-field > select,
-.booking-sample-status select {
-  width: 100%;
-  min-height: var(--field-height);
-}
 .booking-sample-status small {
   overflow-wrap: anywhere;
   color: var(--muted);
 }
 
 .cycle-management {
-  max-width: 50rem;
-  margin-inline: auto;
+  --page-width: 50rem;
 }
 .cycle-management .section-toolbar {
   gap: 12px;
@@ -1067,17 +1189,31 @@ dl.cycle-calendar-summary {
   display: flex;
   gap: 8px;
 }
-.cycle-row-actions .button {
-  padding-inline: 12px;
-}
-.cycle-delete {
-  color: var(--danger);
-}
 @media (max-width: 720px) {
   .cycle-directory li {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "name actions" "calendar calendar";
     gap: 12px;
     padding: 14px;
+  }
+}
+
+.beam-schedule tr[data-linked] > td:not(.week-date),
+.beam-schedule tbody[data-linked-week] :is(th[scope="rowgroup"], .week-date) {
+  background-color: color-mix(in srgb, var(--action) 16%, var(--surface));
+}
+.beam-schedule tr[data-linked] > .schedule-project-cell,
+.beam-schedule tr[data-linked] > .reserved-note {
+  border-inline-start: 3px solid var(--action);
+  padding-inline-start: 5px;
+}
+.beam-schedule :is(th, td)[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .beam-schedule tr[data-linked] > td:not(.week-date) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
   }
 }

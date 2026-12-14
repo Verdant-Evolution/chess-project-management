@@ -1,8 +1,13 @@
+import CloseButton from "./CloseButton.jsx";
+import PageHeading from "./PageHeading.jsx";
+import Icon from "./Icon.jsx";
+import SelectWidth from "./SelectWidth.jsx";
+import Dialog from "./Dialog.jsx";
 import CycleManagement from "./CycleManagement.jsx";
 import HeaderNavigation from "./HeaderNavigation.jsx";
 import PortalSettings from "./PortalSettings.jsx";
 import WorkspaceGate from "./WorkspaceGate.jsx";
-import { setGroup } from "./workspaceClient.js";
+import { isTextEditor, redoWorkspaceEdit, setGroup, trackWorkspaceInput, undoWorkspaceEdit } from "./workspaceClient.js";
 import CyclePlanner from "./CyclePlanner.jsx";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,6 +15,7 @@ import {
   SITE_TITLE,
   scientists,
   currentUser,
+  withPrimaryScientist,
   getNextProjectNumber,
   getProjectNumberError,
   matchesProjectSearch,
@@ -17,97 +23,30 @@ import {
   canToggleMilestone,
   getClearedProjectChecks,
   milestones,
-  beamtimeMilestones,
+  projectWorkflowProgress,
   requirements,
   today,
   formatDate,
 } from "./data";
 import "./styles.css";
+import "./dropdowns.css";
 import BeamtimeBranches, { BeamtimeMeta } from "./BeamtimeBranches";
 import Checkmark from "./Checkmark";
 import ProjectTeam from "./ProjectTeam";
 import SampleStatusSelect, { sampleStatuses } from "./SampleStatusSelect.jsx";
-import ProjectStatusField, {
+import {
+  ProjectStatusSelect,
+  projectStatuses,
   projectStatus,
   statusChanges,
 } from "./ProjectStatusField.jsx";
-import ProjectDetailsEditor from "./ProjectDetailsEditor";
+import { InlineProjectText, ProjectDescription } from "./ProjectDetailsEditor";
+import PrioritySelect from "./PrioritySelect";
 import SortableHeader from "./SortableHeader";
 
-function Icon({ name, size = 20, ...props }) {
-  if (name === "check") return <Checkmark size={size} {...props} />;
-  const paths = {
-    plus: <path d="M12 5v14M5 12h14" />,
-    arrow: <path d="m9 5 7 7-7 7" />,
-    back: <path d="m15 5-7 7 7 7" />,
-    search: (
-      <>
-        <circle cx="10.5" cy="10.5" r="6.5" />
-        <path d="m16 16 4.5 4.5" />
-      </>
-    ),
-    close: <path d="m6 6 12 12M6 18 18 6" />,
-    folder: <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z" />,
-    user: (
-      <>
-        <circle cx="12" cy="7.5" r="3.5" />
-        <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
-      </>
-    ),
-    team: (
-      <>
-        <circle cx="9" cy="7" r="3" />
-        <path d="M2 20v-2a7 7 0 0 1 14 0v2M16 4a3 3 0 0 1 0 6M19 14a6 6 0 0 1 3 5" />
-      </>
-    ),
-    box: (
-      <>
-        <path d="m12 3 9 5-9 5-9-5 9-5ZM3 8v10l9 5 9-5V8M12 13v10M7.5 5.5l9 5" />
-      </>
-    ),
-    shield: (
-      <>
-        <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" />
-        <path d="m8 12 3 3 5-6" />
-      </>
-    ),
-    grid: (
-      <>
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-        <rect x="14" y="14" width="7" height="7" rx="1" />
-      </>
-    ),
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-  };
+function Status({ status }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      {paths[name]}
-    </svg>
-  );
-}
-
-function Status({ project }) {
-  const status = projectStatus(project);
-  return (
-    <span className={`status ${status.toLowerCase()}`}>
+    <span className="status" data-project-status={status}>
       {status === "Completed" ? <Icon name="check" size={13} /> : <span />}
       {status}
     </span>
@@ -123,7 +62,7 @@ function NewProjectDialog({ dialogRef, projects, onCreate, onClose }) {
     getProjectNumberError(projectNumber, projects) || submitError;
   const nextNumber = getNextProjectNumber(projects);
   return (
-    <dialog
+    <Dialog
       ref={dialogRef}
       className="project-dialog"
       onClose={() => {
@@ -133,9 +72,6 @@ function NewProjectDialog({ dialogRef, projects, onCreate, onClose }) {
         setSubmitError("");
         onClose();
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
       aria-labelledby="dialog-title"
       aria-describedby="dialog-description"
     >
@@ -144,13 +80,7 @@ function NewProjectDialog({ dialogRef, projects, onCreate, onClose }) {
           <span className="icon-tile">
             <Icon name="folder" size={24} />
           </span>
-          <button
-            className="icon-button"
-            aria-label="Close dialog"
-            onClick={() => dialogRef.current.close()}
-          >
-            <Icon name="close" />
-          </button>
+          <CloseButton label="Close dialog" onClick={() => dialogRef.current.close()} />
         </div>
         <h2 id="dialog-title">Start a new project</h2>
         <p id="dialog-description">
@@ -245,7 +175,7 @@ function NewProjectDialog({ dialogRef, projects, onCreate, onClose }) {
           </div>
         </form>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -312,6 +242,20 @@ function getMilestoneRank(project) {
   if (project.stage === -1) return -1;
   if (project.stage < 7 && isMilestoneComplete(project, 7)) return 7;
   return project.stage;
+}
+
+function DeleteProjectButton({ project, onRequest }) {
+  return (
+    <button
+      type="button"
+      className="button danger-outline delete-project"
+      aria-label={`Delete project MSN-C #${project.id}`}
+      aria-haspopup="dialog"
+      onClick={(event) => onRequest(project, event)}
+    >
+      <Icon name="trash" size={15} /> Delete
+    </button>
+  );
 }
 
 function Dashboard({ projects, onNew, onDelete }) {
@@ -495,7 +439,7 @@ function Dashboard({ projects, onNew, onDelete }) {
               {visible.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <Status project={p} />
+                    <Status status={projectStatus(p)} />
                   </td>
                   <td>
                     <a className="project-id" href={`#/projects/${p.id}`}>
@@ -519,23 +463,7 @@ function Dashboard({ projects, onNew, onDelete }) {
                   </td>
                   <td className="date-cell">{formatDate(p.updated)}</td>
                   <td>
-                    <div className="project-row-actions">
-                      <button
-                        type="button"
-                        className="delete-project"
-                        aria-label={`Delete project MSN-C #${p.id}`}
-                        onClick={(event) => requestDelete(p, event)}
-                      >
-                        Delete
-                      </button>
-                      <a
-                        className="row-arrow"
-                        href={`#/projects/${p.id}`}
-                        aria-label={`Open ${p.name}`}
-                      >
-                        <Icon name="arrow" size={16} />
-                      </a>
-                    </div>
+                    <DeleteProjectButton project={p} onRequest={requestDelete} />
                   </td>
                 </tr>
               ))}
@@ -547,13 +475,14 @@ function Dashboard({ projects, onNew, onDelete }) {
             <li key={p.id}>
               <a className="project-card" href={`#/projects/${p.id}`}>
                 <div className="project-card-header">
-                  <span className="card-project-number">MSN-C #{p.id}</span>
-                  <Status project={p} />
-                  <Icon name="arrow" size={16} />
+                  <span className="card-project-number">
+                    MSN-C #{p.id}
+                  </span>
+                  <Status status={projectStatus(p)} />
                 </div>
                 <h3>{p.name}</h3>
                 <dl className="project-card-details">
-                  <div className="card-scientist">
+                  <div>
                     <dt>Primary scientist</dt>
                     <dd>{getPrimaryScientistName(p)}</dd>
                   </div>
@@ -567,14 +496,7 @@ function Dashboard({ projects, onNew, onDelete }) {
                   </div>
                 </dl>
               </a>
-              <button
-                type="button"
-                className="delete-project mobile-delete-project"
-                aria-label={`Delete project MSN-C #${p.id}`}
-                onClick={(event) => requestDelete(p, event)}
-              >
-                Delete
-              </button>
+              <DeleteProjectButton project={p} onRequest={requestDelete} />
             </li>
           ))}
         </ul>
@@ -606,7 +528,7 @@ function Dashboard({ projects, onNew, onDelete }) {
           </span>
         </div>
       </section>
-      <dialog
+      <Dialog
         ref={deleteDialogRef}
         className="project-dialog"
         aria-labelledby="delete-project-title"
@@ -617,9 +539,6 @@ function Dashboard({ projects, onNew, onDelete }) {
           else projectsTitleRef.current?.focus();
           setDeletingProject(null);
         }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
       >
         <div className="dialog-content">
           <h2 id="delete-project-title">Delete project?</h2>
@@ -629,7 +548,7 @@ function Dashboard({ projects, onNew, onDelete }) {
             </strong>
             <br />
             This will remove the entire project, including all beamtimes and
-            progress. This cannot be undone.
+            progress.
           </p>
           <div className="dialog-actions">
             <button
@@ -648,18 +567,17 @@ function Dashboard({ projects, onNew, onDelete }) {
             </button>
           </div>
         </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }
 
-function ProjectDetail({ project, onUpdate }) {
+function ProjectDetail({ project, projects, onUpdate }) {
   const p = project;
+  const progress = projectWorkflowProgress(p);
   const beamtimes = p.beamtimes ?? [];
   const unfinishedBeamtimes = beamtimes.some((beamtime) => beamtime.stage < 4);
   const undoDialogRef = useRef(null);
-  const statusDialogRef = useRef(null);
-  const [draftStatus, setDraftStatus] = useState(projectStatus(p));
   const [pendingUndo, setPendingUndo] = useState(null);
   function requestUndo(changes, label) {
     const cleared = getClearedProjectChecks(p, { ...p, ...changes });
@@ -741,79 +659,90 @@ function ProjectDetail({ project, onUpdate }) {
   }
   return (
     <>
-      <a className="back-link" href="#/">
-        <Icon name="back" size={15} />
-        Back to projects
-      </a>
       <div className="detail-heading">
         <div className="detail-topline">
-          <div className="eyebrow">MSN-C #{p.id}</div>
-          <button
-            type="button"
-            className="project-status-control"
-            aria-label={`Change project status (currently ${projectStatus(p)})`}
-            aria-haspopup="dialog"
-            aria-controls="project-status-dialog"
-            title="Change project status"
-            onClick={() => {
-              setDraftStatus(projectStatus(p));
-              statusDialogRef.current.showModal();
-            }}
-          >
-            <Status project={p} />
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          <ProjectDetailsEditor project={p} onUpdate={onUpdate} />
+          <div className="project-identifiers">
+            <div className="project-number">
+              <span>MSN-C</span> #<InlineProjectText
+                label="MSN-C project number"
+                value={String(p.id)}
+                inputMode="numeric"
+                required
+                validate={value => getProjectNumberError(value, projects, p.id)}
+                onSave={value => {
+                  const id = Number(value);
+                  if (id !== p.id) onUpdate({ id });
+                }}
+              />
+            </div>
+            <div className="project-btr">
+              <span>BTR</span>
+              <InlineProjectText
+                label="Beamtime 1 BTR number"
+                value={p.mainBeamtime?.btr ?? ""}
+                placeholder="Add number"
+                onSave={(btr) => onUpdate({ mainBeamtime: { ...p.mainBeamtime, btr } })}
+              />
+            </div>
+          </div>
+          <div className="detail-selectors">
+            <label className="project-status-control project-status-field">
+              <SelectWidth labels={projectStatuses} value={projectStatus(p)} renderLabel={status => <Status status={status} />} />
+              <ProjectStatusSelect
+                value={projectStatus(p)}
+                onChange={status => onUpdate(statusChanges(status))}
+              />
+            </label>
+            <PrioritySelect
+              label="Project priority"
+              value={p.priority || "Unassigned"}
+              unassignedLabel="No priority"
+              includePriorityLabel
+              onChange={(priority) => onUpdate({ priority })}
+            />
+          </div>
           <span className="detail-updated">
             Updated {formatDate(p.updated)}
           </span>
         </div>
         <div className="project-title-row">
-          <h1>{p.name}</h1>
+          <PageHeading>
+            <InlineProjectText label="project title" value={p.name} required onSave={(name) => onUpdate({ name })} />
+          </PageHeading>
           <ProjectTeam
             project={p}
             onUpdate={onUpdate}
             icon={<Icon name="team" size={20} />}
           />
         </div>
+        <ProjectDescription description={p.description ?? ""} onSave={(description) => onUpdate({ description })} />
       </div>
-      <div className="data-statement">
-        <Icon name="shield" size={22} />
-        <div>
-          <strong>Data statement</strong>
-          <p>
-            {p.protected
-              ? "This project has ITAR, EAR, CUI, or other protected data status. No sensitive information is included on this webportal."
-              : "This project requires data to be reviewed and released before made publicly available. No sensitive information is included on this webportal."}
-          </p>
-        </div>
-      </div>
+      <details className="data-statement">
+        <summary>
+          <Icon name="shield" size={22} />
+          <span className="data-statement-copy">
+            <strong>Data statement</strong>
+            <span>
+              {p.protected
+                ? "This project has ITAR, EAR, CUI, or other protected data status. No sensitive information is included on this webportal."
+                : "This project requires data to be reviewed and released before made publicly available. No sensitive information is included on this webportal."}
+            </span>
+          </span>
+          <Icon name="arrow" size={15} />
+        </summary>
+        <label className="checkbox-row">
+          <input type="checkbox" checked={!!p.protected} onChange={(event) => onUpdate({ protected: event.target.checked })} />
+          <span className="custom-checkbox"><Checkmark /></span>
+          <span>Dataset contains protected or sensitive data</span>
+        </label>
+      </details>
       <section className="progress-section" aria-labelledby="progress-title">
         <div className="section-toolbar">
           <div>
             <h2 id="progress-title">Project milestones</h2>
           </div>
           <span className="progress-count">
-            <strong>
-              {milestones.filter((_, index) => isMilestoneComplete(p, index))
-                .length +
-                beamtimes.reduce(
-                  (count, beamtime) => count + beamtime.stage + 1,
-                  0,
-                )}
-            </strong>{" "}
-            / {milestones.length + beamtimes.length * beamtimeMilestones.length}{" "}
-            complete
+            <strong>{progress.done}</strong> / {progress.total} complete
           </span>
         </div>
         <BeamtimeBranches
@@ -889,6 +818,7 @@ function ProjectDetail({ project, onUpdate }) {
                         <div className="branch-actions">
                           <button
                             type="button"
+                            className="text-action"
                             aria-label="Edit Beamtime 1"
                             onClick={editPrimaryBeamtime}
                           >
@@ -959,58 +889,12 @@ function ProjectDetail({ project, onUpdate }) {
           </div>
         </section>
       </div>
-      <dialog
-        ref={statusDialogRef}
-        id="project-status-dialog"
-        className="project-dialog"
-        aria-labelledby="project-status-title"
-        aria-describedby="project-status-description"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
-      >
-        <div className="dialog-content">
-          <h2 id="project-status-title">Change project status</h2>
-          <p id="project-status-description">
-            MSN-C #{p.id} · {p.name}
-          </p>
-          <ProjectStatusField value={draftStatus} onChange={setDraftStatus} />
-          {draftStatus === "Completed" && (
-            <p>
-              Completed projects are removed from active planning lists. Their
-              bookings and milestones are kept.
-            </p>
-          )}
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => statusDialogRef.current.close()}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => {
-                onUpdate(statusChanges(draftStatus));
-                statusDialogRef.current.close();
-              }}
-            >
-              {draftStatus === "Completed" ? "Mark completed" : "Save status"}
-            </button>
-          </div>
-        </div>
-      </dialog>
-      <dialog
+      <Dialog
         ref={undoDialogRef}
         className="project-dialog"
         aria-labelledby="undo-checks-title"
         aria-describedby="undo-checks-description"
         onClose={() => setPendingUndo(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
       >
         <div className="dialog-content">
           <h2 id="undo-checks-title">Undo completed checks?</h2>
@@ -1048,12 +932,12 @@ function ProjectDetail({ project, onUpdate }) {
             </button>
           </div>
         </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }
 
-function App({ workspace, importFile, canManageSupport }) {
+function App({ workspace, canManageSupport }) {
   const [theme, setTheme] = useState(
     () => document.documentElement.dataset.theme || "dark",
   );
@@ -1073,19 +957,60 @@ function App({ workspace, importFile, canManageSupport }) {
   const setCycles = (update) => setGroup("cycles", update);
   const support = {
     items: workspace.support,
-    canManageSupport,
+    canManage: canManageSupport,
     updateItems: (update) => setGroup("support", update),
   };
   const detectors = {
     items: workspace.detectors,
+    canManage: canManageSupport,
     updateItems: (update) => setGroup("detectors", update),
   };
   const admin = currentUser.id === "kelly-nygren";
-  const [route, setRoute] = useState(window.location.hash);
+  const [{ route: hash, pageKey, localScheduleChange }, setLocation] = useState(() => ({
+    route: window.location.hash, pageKey: window.location.hash,
+  }));
+  const route = hash.split("?", 1)[0];
+  function navigateSchedule(params) {
+    const next = "#/planner/schedule?" + new URLSearchParams(params);
+    if (next === window.location.hash) return;
+    window.history.pushState(null, "", next);
+    setLocation({ route: next, pageKey: "#/planner/schedule", localScheduleChange: true });
+  }
   const [announcement, setAnnouncement] = useState("");
+  const [historyNotice, setHistoryNotice] = useState("");
   const dialogRef = useRef(null);
   const mainRef = useRef(null);
   const headerRef = useRef(null);
+  useEffect(() => {
+    let timer;
+    function handleHistoryShortcut(event) {
+      const key = event.key.toLowerCase();
+      const undo = key === "z" && !event.shiftKey;
+      const redo = (key === "y" && event.ctrlKey && !event.shiftKey) || (key === "z" && event.shiftKey);
+      if (
+        event.defaultPrevented || event.isComposing || event.altKey ||
+        event.ctrlKey === event.metaKey || !(undo || redo) ||
+        isTextEditor(event.target) || event.target.closest?.(".planner-project-editor") ||
+        document.querySelector("dialog:modal:not(.team-sidebar)")
+      ) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const restored = undo ? undoWorkspaceEdit() : redoWorkspaceEdit();
+      const projectId = /^#\/projects\/(\d+)$/.exec(location.hash)?.[1];
+      if (restored && projectId && !restored.projects.some(p => p.id === Number(projectId))) {
+        location.hash = "#/";
+      }
+      const message = undo ? "Change undone." : "Change redone.";
+      setHistoryNotice(restored ? message : `No change to ${undo ? "undo" : "redo"}.`);
+      clearTimeout(timer);
+      timer = setTimeout(() => setHistoryNotice(""), 2200);
+    }
+    window.addEventListener("keydown", handleHistoryShortcut);
+    return () => {
+      window.removeEventListener("keydown", handleHistoryShortcut);
+      clearTimeout(timer);
+    };
+  }, []);
   const [compactTitle, setCompactTitle] = useState(false);
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -1110,8 +1035,10 @@ function App({ workspace, importFile, canManageSupport }) {
   const isDashboard = !route || route === "#/" || route === "#";
   const HeaderTitle = isDashboard ? "h1" : "span";
   useEffect(() => {
-    const listener = () => {
-      setRoute(window.location.hash);
+    const listener = event => {
+      const next = window.location.hash;
+      setLocation({ route: next, pageKey: next });
+      if (new URL(event.oldURL).hash.split("?", 1)[0] === next.split("?", 1)[0]) return;
       window.scrollTo(0, 0);
       mainRef.current?.focus();
     };
@@ -1132,7 +1059,7 @@ function App({ workspace, importFile, canManageSupport }) {
       ? Number(projectNumber)
       : getNextProjectNumber(projects);
     setProjects((current) => [
-      {
+      withPrimaryScientist({
         id,
         name,
         active: true,
@@ -1151,19 +1078,19 @@ function App({ workspace, importFile, canManageSupport }) {
         beamtimes: [],
         mainBeamtime: { cycle: "", btr: "" },
         isNew: true,
-      },
+      }),
       ...current,
     ]);
     setAnnouncement(`Project ${name} created.`);
     window.location.hash = `/projects/${id}`;
   }
   function updateProject(changes) {
-    setProjects((current) =>
-      current.map((p) =>
-        p.id === project.id ? { ...p, ...changes, updated: today() } : p,
-      ),
-    );
-    setAnnouncement("Project updated.");
+    updatePlanning(project.id, changes);
+    if (changes.id !== undefined && changes.id !== project.id) {
+      const next = `#/projects/${changes.id}`;
+      window.history.replaceState(window.history.state, "", next);
+      setLocation({ route: next, pageKey });
+    }
   }
   function updateCycleReferences(previous, next) {
     setProjects((current) =>
@@ -1198,23 +1125,23 @@ function App({ workspace, importFile, canManageSupport }) {
   function updatePlanning(id, changes) {
     setProjects((current) =>
       current.map((p) =>
-        p.id === id ? { ...p, ...changes, updated: today() } : p,
+        p.id === id ? withPrimaryScientist({ ...p, ...changes, updated: today() }) : p,
       ),
     );
     if (changes.id !== undefined && changes.id !== id) {
-      setCycles((current) =>
-        current.map((cycle) => ({
+      setCycles(current => current.map(cycle => {
+        const usesNumber = entry => entry.projectId === id;
+        if (!cycle.schedules.some(schedule => schedule.entries.some(usesNumber))) return cycle;
+        return {
           ...cycle,
-          schedules: cycle.schedules.map((schedule) => ({
+          schedules: cycle.schedules.map(schedule => ({
             ...schedule,
-            entries: schedule.entries.map((entry) =>
-              entry.projectId === id
-                ? { ...entry, projectId: changes.id }
-                : entry,
+            entries: schedule.entries.map(entry =>
+              usesNumber(entry) ? { ...entry, projectId: changes.id } : entry
             ),
           })),
-        })),
-      );
+        };
+      }));
     }
     setAnnouncement("Project updated.");
   }
@@ -1236,7 +1163,7 @@ function App({ workspace, importFile, canManageSupport }) {
     setAnnouncement(`Project MSN-C #${id} deleted.`);
   }
   return (
-    <div className="app-shell">
+    <div className="app-shell" onInputCapture={trackWorkspaceInput}>
       <a
         className="skip-link"
         href="#main-content"
@@ -1265,7 +1192,7 @@ function App({ workspace, importFile, canManageSupport }) {
           </button>
           <div
             id="user-preferences"
-            className="user-preferences"
+            className="dropdown-menu user-preferences"
             popover="auto"
             role="group"
             aria-label="User preferences"
@@ -1301,7 +1228,6 @@ function App({ workspace, importFile, canManageSupport }) {
           <CycleManagement {...{ cycles, setCycles, updateCycleReferences, admin }} />
         ) : route === "#/settings" ? (
           <PortalSettings
-            importFile={importFile}
             support={support}
             detectors={detectors}
             admin={admin}
@@ -1311,26 +1237,28 @@ function App({ workspace, importFile, canManageSupport }) {
             support={support}
             detectors={detectors}
             scheduleView={route.endsWith("/schedule")}
+            scheduleLocation={{
+              params: new URLSearchParams(hash.slice(route.length + 1)),
+              navigate: navigateSchedule,
+              restore: !localScheduleChange,
+            }}
             projects={projects}
             cycles={cycles}
             setCycles={setCycles}
             updatePlanning={updatePlanning}
-            updateCycleReferences={updateCycleReferences}
           />
         ) : project ? (
           <ProjectDetail
-            key={project.id}
+            key={pageKey}
             project={project}
+            projects={projects}
             onUpdate={updateProject}
           />
         ) : (
           <div className="empty-state">
             <Icon name="folder" size={32} />
-            <h1>Project not found</h1>
+            <PageHeading>Project not found</PageHeading>
             <p>This project is not available in this dashboard.</p>
-            <a className="button primary" href="#/">
-              Back to projects
-            </a>
           </div>
         )}
       </main>
@@ -1349,14 +1277,15 @@ function App({ workspace, importFile, canManageSupport }) {
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
+      <span className="plan-status undo-notice" role="status">{historyNotice}</span>
     </div>
   );
 }
 
 createRoot(document.getElementById("root")).render(
   <WorkspaceGate>
-    {(workspace, importFile, canManageSupport) => (
-      <App workspace={workspace} importFile={importFile} canManageSupport={canManageSupport} />
+    {(workspace, canManageSupport) => (
+      <App workspace={workspace} canManageSupport={canManageSupport} />
     )}
   </WorkspaceGate>,
 );

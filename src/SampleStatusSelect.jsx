@@ -5,7 +5,6 @@ export const sampleStatuses = [
   "At CHESS",
   "In Analysis",
   "Returned to Client",
-  "Donated to Thrift Store",
 ];
 
 export function sampleStatusLabel(value) {

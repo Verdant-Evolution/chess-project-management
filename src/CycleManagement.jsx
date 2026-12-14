@@ -1,3 +1,5 @@
+import PageHeading from "./PageHeading.jsx";
+import { ConfirmationDialog } from "./Dialog.jsx";
 import React, { useState } from "react";
 import CycleSetup from "./CycleSetup.jsx";
 import { formatDate } from "./data.js";
@@ -5,6 +7,7 @@ import { newCycle } from "./plannerData.js";
 
 export default function CycleManagement({ cycles, setCycles, updateCycleReferences, admin }) {
   const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const selected = cycles.find(cycle => cycle.name === editing);
 
   function save(name, calendar) {
@@ -19,18 +22,15 @@ export default function CycleManagement({ cycles, setCycles, updateCycleReferenc
   }
 
   function remove(name) {
-    if (!admin || !window.confirm(
-      `Delete cycle ${name} and its schedules, bookings, planning notes, and project cycle flags? Projects are kept. This cannot be undone.`
-    )) return;
+    if (!admin) return;
     setCycles(items => items.filter(cycle => cycle.name !== name));
     updateCycleReferences(name, null);
   }
 
   return (
-    <section className="cycle-management">
-      <a className="back-link" href="#/">‹ &nbsp; Back to projects</a>
+    <section className="cycle-management centered-page">
       <div className="section-toolbar">
-        <h1>Manage cycles</h1>
+        <PageHeading>Manage cycles</PageHeading>
         <button className="button secondary" onClick={() => setEditing("")}>
           + Add cycle
         </button>
@@ -48,12 +48,17 @@ export default function CycleManagement({ cycles, setCycles, updateCycleReferenc
                 </dl>
               ) : <p className="cycle-calendar-summary">Calendar not set</p>}
               {admin && <div className="cycle-row-actions">
-                <button className="button secondary" aria-label={`Edit cycle ${cycle.name}`} onClick={() => setEditing(cycle.name)}>Edit</button>
-                <button className="button secondary cycle-delete" aria-label={`Delete cycle ${cycle.name}`} onClick={() => remove(cycle.name)}>Delete</button>
+                <button className="text-action" aria-label={`Edit cycle ${cycle.name}`} onClick={() => setEditing(cycle.name)}>Edit</button>
+                <button className="text-action destructive" aria-label={`Delete cycle ${cycle.name}`} aria-haspopup="dialog" onClick={() => setDeleting(cycle.name)}>Delete</button>
               </div>}
             </li>
           ))}
         </ul>
+      )}
+      {deleting && (
+        <ConfirmationDialog destructive title={`Delete cycle ${deleting}?`} action="Delete cycle" onClose={() => setDeleting(null)} onConfirm={() => remove(deleting)}>
+          This removes its schedules, bookings, planning notes, and project cycle flags. Projects are kept.
+        </ConfirmationDialog>
       )}
       {(editing === "" || selected) && (
         <CycleSetup cycles={cycles} cycle={selected} onSave={save} onClose={() => setEditing(null)} />

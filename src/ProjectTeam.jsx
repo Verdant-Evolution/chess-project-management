@@ -1,8 +1,11 @@
+import CloseButton from "./CloseButton.jsx";
+import Icon from "./Icon.jsx";
+import Dialog from "./Dialog.jsx";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Checkmark from "./Checkmark";
 import SortableHeader from "./SortableHeader";
-import { scientists } from "./data";
+import { sameTeamName, scientists } from "./data";
 
 const teamCollator = new Intl.Collator(undefined, {
   sensitivity: "base",
@@ -11,6 +14,8 @@ const teamCollator = new Intl.Collator(undefined, {
 
 export default function ProjectTeam({ project, onUpdate, icon }) {
   const members = project.teamMembers ?? [];
+  const primary = scientists.find(person => person.id === project.primaryScientist);
+  const primaryMember = primary && members.find(member => sameTeamName(member.fullName, primary.name));
   const [sort, setSort] = useState({
     field: "fullName",
     direction: "ascending",
@@ -43,7 +48,7 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
   const [isDesktop, setIsDesktop] = useState(
     () => window.matchMedia("(min-width: 1001px)").matches,
   );
-  const Panel = isDesktop ? "aside" : "dialog";
+  const Panel = isDesktop ? "aside" : Dialog;
   const [isAdding, setIsAdding] = useState(false);
   const addButtonRef = useRef(null);
   const triggerRef = useRef(null);
@@ -140,6 +145,11 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
     event.preventDefault();
     const name = fullName.trim();
     if (!name) return;
+    if (primaryMember && primaryMember.id !== editingId && sameTeamName(name, primary.name)) {
+      setMessage(`${primary.name} is already on the team as primary scientist.`);
+      nameRef.current?.focus();
+      return;
+    }
     if (editingMember) {
       if (!hasEdits) return;
       actionConfirmedRef.current = false;
@@ -195,6 +205,7 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
             ref={nameRef}
             id="team-member-name"
             value={fullName}
+            readOnly={Boolean(editingMember && editingMember.id === primaryMember?.id)}
             onChange={(event) => setFullName(event.target.value)}
             placeholder="Full name"
             autoComplete="name"
@@ -234,18 +245,7 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
               title="Cancel"
               onClick={cancelEditor}
             >
-              <svg
-                width="17"
-                height="17"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="m6 6 12 12M6 18 18 6" />
-              </svg>
+              <Icon name="close" size={18} />
               <span>Cancel</span>
             </button>
           </div>
@@ -284,39 +284,18 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
             resetEditor();
             setMessage("");
           }}
-          onClick={(event) => {
-            if (!isDesktop && event.target === event.currentTarget)
-              closeSidebar();
-          }}
         >
           <header className="team-sidebar-header">
             <div>
               <h2 id="team-sidebar-title">Project team</h2>
               <p>
                 MSN-C #{project.id}{" "}
-                <span className="team-count">
+                <span className="count team-count">
                   {members.length} {members.length === 1 ? "person" : "people"}
                 </span>
               </p>
             </div>
-            <button
-              type="button"
-              className="icon-button team-panel-close"
-              aria-label="Close team sidebar"
-              onClick={closeSidebar}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                aria-hidden="true"
-              >
-                <path d="m6 6 12 12M6 18 18 6" />
-              </svg>
-            </button>
+            <CloseButton className="team-panel-close" label="Close team sidebar" onClick={closeSidebar} />
           </header>
           <div className="team-sidebar-scroll">
             <section
@@ -353,12 +332,7 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
                     id="primary-scientist-role"
                     className="project-field-help"
                   >
-                    {
-                      scientists.find(
-                        (scientist) =>
-                          scientist.id === project.primaryScientist,
-                      )?.role
-                    }
+                    {primary?.role}
                   </span>
                 </div>
                 <div className="project-detail-field">
@@ -518,24 +492,13 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
                                   type="button"
                                   className="team-member-action remove-team-member"
                                   aria-label={`Remove ${member.fullName}`}
-                                  title={`Remove ${member.fullName}`}
+                                  title={member.id === primaryMember?.id ? "Change the primary scientist before removing this person" : `Remove ${member.fullName}`}
+                                  disabled={member.id === primaryMember?.id}
                                   onClick={(event) =>
                                     requestRemoval(member, event)
                                   }
                                 >
-                                  <svg
-                                    width="18"
-                                    height="18"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.7"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
-                                  </svg>
+                                  <Icon name="trash" size={16} />
                                   <span>Remove</span>
                                 </button>
                               </div>
@@ -566,14 +529,11 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
         </Panel>,
         document.body,
       )}
-      <dialog
+      <Dialog
         ref={confirmationRef}
         className="project-dialog"
         aria-labelledby="team-action-title"
         aria-describedby="team-action-description"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
         onClose={() => {
           setPendingAction(null);
           if (!isDesktop && !isOpen) return;
@@ -635,7 +595,7 @@ export default function ProjectTeam({ project, onUpdate, icon }) {
             </button>
           </div>
         </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }

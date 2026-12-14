@@ -88,7 +88,7 @@ export default function MobileBeamtimeWorkflow({
       </section>
       <section className="mobile-beamtimes" aria-label="Beamtimes">
         <h3>
-          Beamtimes <span>{beamtimes.length}</span>
+          Beamtimes <span className="count">{beamtimes.length}</span>
         </h3>
         {beamtimes.map((beamtime, index) => {
           const label = `Beamtime ${index + 1}`;
@@ -149,6 +149,7 @@ export default function MobileBeamtimeWorkflow({
                 <div className="branch-actions">
                   <button
                     type="button"
+                    className="text-action"
                     aria-label={`Edit ${label}`}
                     onClick={() => onEdit(beamtime.id)}
                   >
@@ -157,7 +158,7 @@ export default function MobileBeamtimeWorkflow({
                   {!beamtime.primary && (
                     <button
                       type="button"
-                      className="delete-branch"
+                      className="text-action destructive"
                       aria-label={`Delete ${label}`}
                       onClick={() => onDelete(beamtime.id, label)}
                     >

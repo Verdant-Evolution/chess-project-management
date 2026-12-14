@@ -1,98 +1,120 @@
-import { useRef, useState } from "react";
-import Checkmark from "./Checkmark";
+import Icon from "./Icon.jsx";
+import Dialog from "./Dialog.jsx";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-export default function ProjectDetailsEditor({ project, onUpdate }) {
-  const dialogRef = useRef(null);
-  const nameRef = useRef(null);
-  const [name, setName] = useState("");
-  const [btr, setBtr] = useState("");
-  const [protectedData, setProtectedData] = useState(false);
+export function InlineProjectText({ label, value, placeholder, onSave, multiline, required, inputMode, validate }) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const errorId = useId();
+  const trigger = useRef(null);
+  const original = useRef("");
+  const discard = useRef(false);
 
-  function openEditor() {
-    setName(project.name);
-    setBtr(project.mainBeamtime?.btr ?? "");
-    setProtectedData(Boolean(project.protected));
-    dialogRef.current.showModal();
-    nameRef.current?.focus();
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        ref={trigger}
+        className="inline-project-text"
+        title={`Edit ${label}`}
+        aria-label={`Edit ${label}: ${value || placeholder}`}
+        onClick={() => {
+          original.current = value;
+          discard.current = false;
+          setEditing(true);
+        }}
+      >
+        {value || placeholder}
+      </button>
+    );
   }
 
-  function save(event) {
-    event.preventDefault();
-    if (!name.trim()) return;
-    onUpdate({
-      name: name.trim(),
-      protected: protectedData,
-      mainBeamtime: { ...project.mainBeamtime, btr: btr.trim() },
-    });
-    dialogRef.current.close();
-  }
+  const Field = multiline ? "textarea" : "input";
+  return (
+    <>
+      <Field
+        className="inline-project-field"
+        aria-label={label}
+        autoFocus
+        defaultValue={original.current}
+        required={required}
+        inputMode={inputMode}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        rows={multiline ? 3 : undefined}
+        onFocus={(event) => {
+          const field = event.currentTarget;
+          field.setSelectionRange(field.value.length, field.value.length);
+        }}
+        onBlur={(event) => {
+          const next = event.currentTarget.value.trim();
+          if (!discard.current && validate) {
+            const message = validate(next);
+            setError(message);
+            if (message) return;
+          }
+          if (!discard.current && next !== original.current && (next || !required)) onSave(next);
+          setEditing(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          const cancel = event.key === "Escape";
+          const submit = event.key === "Enter" && (!multiline || event.ctrlKey || event.metaKey);
+          if (!cancel && !submit) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (submit && validate) {
+            const message = validate(event.currentTarget.value);
+            setError(message);
+            if (message) return;
+          }
+          if (submit && required && !event.currentTarget.value.trim()) {
+            event.currentTarget.setCustomValidity("Enter a project title.");
+            event.currentTarget.reportValidity();
+            return;
+          }
+          discard.current = cancel;
+          if (cancel) setError("");
+          const field = event.currentTarget;
+          flushSync(() => field.blur());
+          trigger.current?.focus({ preventScroll: true });
+        }}
+        onInput={(event) => {
+          event.currentTarget.setCustomValidity("");
+          if (validate) setError(validate(event.currentTarget.value));
+        }}
+      />
+      {error && <small id={errorId} className="field-error inline-project-error" aria-live="polite">{error}</small>}
+    </>
+  );
+}
 
+export function ProjectDescription({ description, onSave }) {
+  const dialog = useRef(null);
   return (
     <>
       <button
+        className="text-action description-trigger"
         type="button"
-        className="button secondary edit-project-details"
-        aria-label="Edit project details"
         aria-haspopup="dialog"
-        onClick={openEditor}
+        onClick={() => dialog.current.showModal()}
       >
-        Edit
+        Description <Icon name="arrow" size={16} />
       </button>
-      <dialog
-        ref={dialogRef}
+      <Dialog
         className="project-dialog"
-        aria-labelledby="edit-project-details-title"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
+        aria-labelledby="description-title"
+        ref={dialog}
       >
-        <div className="dialog-content">
-          <h2 id="edit-project-details-title">Edit project details</h2>
-          <form onSubmit={save}>
-            <label htmlFor="edit-experiment-name">Experiment name</label>
-            <input
-              ref={nameRef}
-              id="edit-experiment-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-            />
-            <div className="dialog-field">
-              <label htmlFor="edit-project-btr">BTR number (optional)</label>
-              <input
-                id="edit-project-btr"
-                value={btr}
-                onChange={(event) => setBtr(event.target.value)}
-                aria-describedby="edit-project-btr-hint"
-              />
-              <span className="field-hint" id="edit-project-btr-hint">
-                BTR for Beamtime 1. Edit other beamtimes in the workflow.
-              </span>
-            </div>
-            <label className="checkbox-row protected-data-choice">
-              <input
-                type="checkbox"
-                checked={protectedData}
-                onChange={(event) => setProtectedData(event.target.checked)}
-              />
-              <span className="custom-checkbox"><Checkmark /></span>
-              <span>Dataset contains protected or sensitive data</span>
-            </label>
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => dialogRef.current.close()}
-              >
-                Cancel
-              </button>
-              <button type="submit" className="button primary" disabled={!name.trim()}>
-                Save changes
-              </button>
-            </div>
-          </form>
+        <div className="dialog-content description-content">
+          <h2 id="description-title">Description</h2>
+          <InlineProjectText label="project description" value={description} placeholder="Add a description…" multiline onSave={onSave} />
+          <div className="dialog-actions">
+            <button type="button" className="button secondary" onClick={() => dialog.current.close()}>Close</button>
+          </div>
         </div>
-      </dialog>
+      </Dialog>
     </>
   );
 }

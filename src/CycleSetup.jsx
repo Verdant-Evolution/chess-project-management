@@ -1,3 +1,4 @@
+import Dialog from "./Dialog.jsx";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cycleWeeks } from "./plannerData.js";
 
@@ -24,7 +25,7 @@ export default function CycleSetup({ cycle, cycles, onSave, onClose }) {
     validCount && firstWeek >= start ? cycleWeeks(calendar).slice(1) : [];
 
   return (
-    <dialog
+    <Dialog
       ref={dialog}
       className="project-dialog cycle-dialog"
       aria-labelledby="cycle-dialog-title"
@@ -166,7 +167,7 @@ export default function CycleSetup({ cycle, cycles, onSave, onClose }) {
             across every schedule in this cycle.
           </p>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && <p className="field-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button
             type="button"
@@ -180,6 +181,6 @@ export default function CycleSetup({ cycle, cycles, onSave, onClose }) {
           </button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

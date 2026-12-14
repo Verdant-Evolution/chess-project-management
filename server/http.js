@@ -76,6 +76,8 @@ export function api(database, { development = false } = {}) {
         const body = await readJson(req);
         if (body?.changes?.support && !canManageSupport)
           throw new RequestError(403, "Only Kelly Nygren can edit the support roster.");
+        if (body?.changes?.detectors && !canManageSupport)
+          throw new RequestError(403, "Only Kelly Nygren can edit the detector list.");
         return reply(200, await database.write(body));
       }
       res.setHeader("Allow", "GET, PATCH");

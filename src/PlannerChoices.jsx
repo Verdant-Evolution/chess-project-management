@@ -1,6 +1,17 @@
+import Dialog from "./Dialog.jsx";
 import React, { useId, useRef } from "react";
 
-export function ChoiceSelect({ items, idField, label, value, onChange, onAdd }) {
+export function WrappingSelect({ display, children }) {
+  return (
+    <span className="planner-choice-select">
+      <span aria-hidden="true">{display}</span>
+      {children}
+    </span>
+  );
+}
+
+export function ChoiceSelect({ items, config, label, value, onChange, onAdd }) {
+  const { idField, addLabel, newLabel } = config;
   const inputId = useId();
   const dialog = useRef(null);
   const assigned = items.find((p) => p.id === value?.[idField]);
@@ -10,8 +21,7 @@ export function ChoiceSelect({ items, idField, label, value, onChange, onAdd }) 
   const active = items.filter((p) => !p.retired);
   return (
     <>
-      <span className="planner-choice-select">
-        <span aria-hidden="true">{display}</span>
+      <WrappingSelect display={display}>
         <select
           aria-label={label}
           value={previous ? "previous" : assigned?.id || ""}
@@ -31,28 +41,28 @@ export function ChoiceSelect({ items, idField, label, value, onChange, onAdd }) 
               {item.name}
             </option>
           ))}
-          {onAdd && <option data-add="true" value="add-support">+ Add support staff…</option>}
+          {onAdd && <option data-add="true" value="add-resource">+ {addLabel}…</option>}
         </select>
-      </span>
+      </WrappingSelect>
       {onAdd && (
-        <dialog
-          className="project-dialog support-staff-dialog"
+        <Dialog
+          className="project-dialog planner-resource-dialog"
           ref={dialog}
           aria-labelledby={inputId + "-title"}
           onClose={event => event.currentTarget.querySelector("form").reset()}
         >
           <div className="dialog-content">
-            <h2 id={inputId + "-title"}>Add support staff</h2>
+            <h2 id={inputId + "-title"}>{addLabel}</h2>
             <form onSubmit={event => {
               event.preventDefault();
-              const name = event.currentTarget.elements.staff.value.trim();
+              const name = event.currentTarget.elements.resourceName.value.trim();
               if (!name) return;
-              const member = onAdd(name);
-              onChange({ [idField]: member.id, name: member.name });
+              const resource = onAdd(name);
+              onChange({ [idField]: resource.id, name: resource.name });
               dialog.current.close();
             }}>
-              <label htmlFor={inputId}>Staff name</label>
-              <input id={inputId} name="staff" required pattern=".*\S.*" autoFocus />
+              <label htmlFor={inputId}>{newLabel}</label>
+              <input id={inputId} name="resourceName" required pattern=".*\S.*" autoFocus />
               <div className="dialog-actions">
                 <button type="button" className="button secondary" onClick={() => dialog.current.close()}>
                   Cancel
@@ -61,7 +71,7 @@ export function ChoiceSelect({ items, idField, label, value, onChange, onAdd }) 
               </div>
             </form>
           </div>
-        </dialog>
+        </Dialog>
       )}
     </>
   );

@@ -1,4 +1,6 @@
 export const priorities = ["Unassigned", "High", "Medium", "Low"];
+export const beamModes = ["Mono Beam", "White Beam", "Mono Beam & White Beam"];
+export const programSponsors = ["FAST", "SMB", "Director", "Other"];
 export const beams = {
   ID1A3: [
     "PI/Point Person",
@@ -40,9 +42,19 @@ export function newCycle(name, calendar = {}) {
     exampleAlignment: false,
     ...calendar,
     current: "current",
-    nextNumber: 1,
     schedules: [{ id: "current", name: "Original schedule", entries: [] }],
   };
+}
+
+export function shortScheduleName(name) {
+  return String(name ?? "").replace(/^Alternative schedule #(\d+)$/, "Alternative #$1");
+}
+
+export function nextAlternativeName(schedules) {
+  const usedNames = new Set(schedules.map(({ name }) => String(name ?? "").trim().toLowerCase()));
+  let number = 1;
+  while (usedNames.has(`alternative schedule #${number}`) || usedNames.has(`alternative #${number}`)) number++;
+  return `Alternative schedule #${number}`;
 }
 
 function weekDate(start, offset) {
